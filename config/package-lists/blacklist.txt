@@ -1,0 +1,4 @@
+# Packages that the daily cycle never imports (one id per line, # starts a comment).
+# Requests in the dashboard and ./rmmctl package still work for them.
+# Ids containing unofficial, deprecated or retired are skipped anyway.
+# Changes apply from the next run of the cycle, no restart needed.

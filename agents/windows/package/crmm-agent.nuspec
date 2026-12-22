@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+  <metadata>
+    <id>crmm-agent</id>
+    <version>$version$</version>
+    <title>RMM agent and software kiosk</title>
+    <authors>C'RMM contributors</authors>
+    <description>Windows service (RMM agent) and self-service software kiosk, preconfigured for this installation.</description>
+  </metadata>
+  <files>
+    <file src="tools/**" target="tools" />
+  </files>
+</package>

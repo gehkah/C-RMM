@@ -1,0 +1,3 @@
+# CrowdSec already works in NPMplus, in front of this proxy
+(guard) {
+}

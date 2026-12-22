@@ -1,0 +1,373 @@
+# C'RMM - complete stack for a single VM.
+# Settings live in .env, which is created by ./install.sh. From outside only port 443 of the edge proxy is open:
+# Caddy (EDGE=caddy) or NPMplus (EDGE=npmplus). Everything else is reachable inside the Docker network only.
+name: crmm
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+x-rmm-env: &rmm-env
+  TZ: ${TZ:-UTC}
+  RMM_BASE_URL: https://${RMM_DOMAIN:?run ./install.sh first}
+  RMM_AUTH_URL: https://${AUTH_DOMAIN:?run ./install.sh first}
+  RMM_BRAND_NAME: ${RMM_BRAND_NAME:-C'RMM}
+  RMM_RUSTDESK_HOST: ${RMM_RUSTDESK_HOST:-}
+  RMM_RUSTDESK_KEY: ${RMM_RUSTDESK_KEY:-}
+  RMM_RUSTDESK_WEBSOCKET: ${RMM_RUSTDESK_WEBSOCKET:-N}
+  RMM_RUSTDESK_WEB_URL: ${RMM_RUSTDESK_WEB_URL:-}
+  REMOTE_TICKET_KEY: ${REMOTE_TICKET_KEY:-}
+  RMM_ZABBIX_TOKEN: ${ZABBIX_TOKEN:-}
+  RMM_SOURCE_URL: ${RMM_SOURCE_URL:-}
+
+x-hardening: &hardening
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: *logging
+
+services:
+  proxy:
+    <<: *hardening
+    build: ./proxy
+    image: crmm/proxy:local
+    cap_add: [NET_BIND_SERVICE]
+    # IPv4 only: Docker would show all IPv6 clients under one internal address, which makes bans impossible
+    ports: ["${PROXY_PUBLISH:-0.0.0.0:443:443}"]
+    environment:
+      EDGE: ${EDGE:-caddy}
+      SITE_SCHEME: ${SITE_SCHEME:-}
+      TRUSTED_PROXY: ${TRUSTED_PROXY:-127.0.0.1/32}
+      ALLOWED_PEERS: ${TRUSTED_PROXY:-0.0.0.0/0}
+      CROWDSEC_API_KEY: ${CROWDSEC_API_KEY:?run ./install.sh first}
+      RMM_DOMAIN: ${RMM_DOMAIN}
+      AUTH_DOMAIN: ${AUTH_DOMAIN}
+      REMOTE_DOMAIN: ${REMOTE_DOMAIN:-}
+      REMOTE_STATE: ${REMOTE_DOMAIN:+on}
+      CADDY_TLS: ${CADDY_TLS:-}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    volumes:
+      - ./config/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./config/sites:/etc/caddy/sites:ro
+      - ./config/edge:/etc/caddy/edge:ro
+      - caddy_data:/data
+      - proxy_logs:/var/log/caddy
+    networks:
+      default:
+        ipv4_address: ${DOCKER_NET_PREFIX:-172.30.250}.2
+    depends_on:
+      rmm: { condition: service_healthy }
+      authelia: { condition: service_started }
+
+  # Reads the access log of the edge proxy, bans attackers and runs the web application firewall
+  crowdsec:
+    image: crowdsecurity/crowdsec:v1.8.3
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+    environment:
+      TZ: ${TZ:-UTC}
+      COLLECTIONS: crowdsecurity/caddy crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules ZoeyVid/npmplus
+      BOUNCER_KEY_crmm: ${CROWDSEC_API_KEY}
+      # true = no contact to the CrowdSec community: no shared blocklist, no reports about attackers
+      DISABLE_ONLINE_API: ${CROWDSEC_OFFLINE:-false}
+    volumes:
+      - crowdsec_config:/etc/crowdsec
+      - crowdsec_data:/var/lib/crowdsec/data
+      - ./config/crowdsec/acquis-${EDGE:-caddy}.yaml:/etc/crowdsec/acquis.d/crmm.yaml:ro
+      - ./config/crowdsec/whitelist.yaml:/etc/crowdsec/parsers/s02-enrich/crmm-whitelist.yaml:ro
+      - ./config/crowdsec/login-bf.yaml:/etc/crowdsec/scenarios/crmm-login-bf.yaml:ro
+      - proxy_logs:/logs/caddy:ro
+      - ./data/npmplus/nginx/logs:/logs/npmplus:ro
+    mem_limit: 512m
+
+  # Only with EDGE=npmplus: own web interface for certificates and further hosts (https://127.0.0.1:81, through an SSH tunnel)
+  npmplus:
+    <<: *hardening
+    profiles: [npmplus]
+    image: zoeyvid/npmplus:2026-12-19-r1
+    cap_add: [NET_BIND_SERVICE, SETGID]
+    ports:
+      - "${NPMPLUS_BIND:-0.0.0.0}:443:443"
+      - "127.0.0.1:${NPMPLUS_UI_PORT:-81}:81"
+    environment:
+      TZ: ${TZ:-UTC}
+      # No ACME_EMAIL: NPMplus would not start at all if Let's Encrypt rejects the address
+      ACME_PROFILE: none
+      DISABLE_HTTP: "true"
+      DISABLE_H3_QUIC: "true"
+      # TLS 1.2 clients without modern curves and signatures: Windows 10, Server 2016 and 2019
+      NGINX_TRUST_SMALL_CURVES: "true"
+      NGINX_TRUST_RSA_PKCS1: "true"
+      LOGROTATE: "true"
+      LOGROTATE_MAXSIZE: 50M
+      INITIAL_ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      INITIAL_ADMIN_PASSWORD: ${NPMPLUS_ADMIN_PASSWORD:-}
+      INITIAL_DEFAULT_PAGE: "444"
+      DISABLE_GRAVATAR: "true"
+    volumes:
+      - ./data/npmplus:/data
+    networks:
+      default:
+        ipv4_address: ${DOCKER_NET_PREFIX:-172.30.250}.3
+
+  authelia:
+    image: authelia/authelia:4.39
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+    environment:
+      TZ: ${TZ:-UTC}
+      X_AUTHELIA_CONFIG_FILTERS: template
+      RMM_DOMAIN: ${RMM_DOMAIN}
+      AUTH_DOMAIN: ${AUTH_DOMAIN}
+      COOKIE_DOMAIN: ${COOKIE_DOMAIN}
+      REMOTE_DOMAIN: ${REMOTE_DOMAIN:-}
+      RMM_BRAND_NAME: ${RMM_BRAND_NAME:-C'RMM}
+      AUTHELIA_SESSION_SECRET_FILE: /secrets/session
+      AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE: /secrets/storage
+      AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET_FILE: /secrets/jwt
+    volumes:
+      - ./config/authelia.yml:/config/configuration.yml:ro
+      - ./config/authelia-assets:/assets:ro
+      - ./data/authelia:/data
+      - ./secrets/authelia:/secrets:ro
+
+  rmm:
+    <<: *hardening
+    build: { context: ., target: rmm }
+    image: crmm/server:local
+    environment:
+      <<: *rmm-env
+      RMM_AUTH_INTERNAL_URL: http://authelia:9091
+      # Only this address may set X-Real-IP / X-Forwarded-For
+      RMM_TRUSTED_PROXY_IPS: ${DOCKER_NET_PREFIX:-172.30.250}.2
+      RMM_CVE_URL: http://cve-scanner:8443
+      RMM_CVE_TOKEN: ${CVE_API_TOKEN}
+      # Days a job for software, updates or scans waits for a device that is switched off (1-60)
+      JOB_WAIT_DAYS: ${JOB_WAIT_DAYS:-14}
+    volumes:
+      - rmm_data:/data
+      - feed_data:/feed:ro
+    read_only: true
+    tmpfs: [/tmp]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  # Generates dashboard and package catalogue, loads requested packages into the feed
+  worker:
+    <<: *hardening
+    build: { context: ., target: rmm }
+    image: crmm/server:local
+    command: ["/app/dashboard/worker.sh"]
+    environment:
+      <<: *rmm-env
+      FEED_URL: http://feed:8080/chocolatey/v3/index.json
+      FEED_PUSH_URL: http://feed:8080/chocolatey/api/v2/package
+      FEED_API_KEY: ${FEED_API_KEY}
+      DASHBOARD_INTERVAL: ${DASHBOARD_INTERVAL:-60}
+      OFFLINE_PACKAGES: ${OFFLINE_PACKAGES:-false}
+      OFFLINE_MAX_MB: ${OFFLINE_MAX_MB:-2000}
+      PACKAGE_REFRESH_HOUR: ${PACKAGE_REFRESH_HOUR:-}
+      PACKAGE_HARDENING: ${PACKAGE_HARDENING:-true}
+      TOP_PACKAGES: ${TOP_PACKAGES:-0}
+      # Newest versions kept per package, older ones are deleted from the feed. 0 = keep everything
+      KEEP_VERSIONS: ${KEEP_VERSIONS:-0}
+      CHOCO_API_DELAY_MS: ${CHOCO_API_DELAY_MS:-600}
+      CHOCO_BATCH_DELAY_MS: ${CHOCO_BATCH_DELAY_MS:-1200}
+      CHOCO_NUPKG_DELAY_SEC: ${CHOCO_NUPKG_DELAY_SEC:-6}
+      CHOCO_INSTALLER_DELAY_SEC: ${CHOCO_INSTALLER_DELAY_SEC:-3}
+      CHOCO_BLOCK_PAUSE_MIN: ${CHOCO_BLOCK_PAUSE_MIN:-60}
+    volumes:
+      - rmm_data:/data
+      - feed_data:/feed:ro
+      # blacklist.txt and include.txt for the daily package cycle
+      - ./data/package-lists:/package-lists:ro
+    read_only: true
+    tmpfs: [/tmp]
+    depends_on:
+      rmm: { condition: service_healthy }
+
+  feed:
+    <<: *hardening
+    image: bagetter/bagetter:1.6
+    environment:
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      PathBase: /chocolatey
+      ApiKey: ${FEED_API_KEY:?run ./install.sh first}
+      Database__Type: Sqlite
+      Database__ConnectionString: Data Source=/data/bagetter.db
+      Storage__Type: FileSystem
+      Storage__Path: /data
+      Search__Type: Database
+      AllowPackageOverwrites: "false"
+      PackageDeletionBehavior: HardDelete
+      Mirror__Enabled: "false"
+    volumes:
+      - feed_data:/data
+
+  # One-shot: builds the Windows agent for this domain and publishes it to the feed
+  agent-builder:
+    build: { context: ., target: agent-builder }
+    image: crmm/agent-builder:local
+    restart: on-failure:5
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+    environment:
+      <<: *rmm-env
+      FEED_URL: http://feed:8080/chocolatey/v3/index.json
+      FEED_API_KEY: ${FEED_API_KEY}
+    volumes:
+      - agent_state:/state
+    depends_on:
+      feed: { condition: service_started }
+
+  # Optional, started by ./rmmctl android: builds the Android app for this domain and offers it in the dashboard
+  android-builder:
+    profiles: [android]
+    build: { context: ., target: android-builder }
+    image: crmm/android-builder:local
+    restart: "no"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+    environment:
+      <<: *rmm-env
+    volumes:
+      - rmm_data:/data
+      - android_keys:/keys
+    depends_on:
+      rmm: { condition: service_healthy }
+
+  cve-scanner:
+    <<: *hardening
+    build: ./cve-scanner
+    image: crmm/cve-scanner:local
+    environment:
+      TZ: ${TZ:-UTC}
+      INFRACVE_SITE_NAME: ${RMM_BRAND_NAME:-C'RMM}
+      INFRACVE_BASE_URL: http://127.0.0.1:${CVE_UI_PORT:-8443}
+      INFRACVE_ADMIN_PASSWORD: ${CVE_ADMIN_PASSWORD:?run ./install.sh first}
+      INFRACVE_RMM_API_TOKEN: ${CVE_API_TOKEN:?run ./install.sh first}
+      INFRACVE_NVD_API_KEY: ${NVD_API_KEY:-}
+    ports:
+      - "127.0.0.1:${CVE_UI_PORT:-8443}:8443"
+    volumes:
+      - cve_data:/data
+    read_only: true
+    mem_limit: 1536m
+    pids_limit: 256
+    tmpfs:
+      - /tmp:noexec,nosuid,size=64m
+      - /home/infracve:noexec,nosuid,size=16m,uid=1000,gid=1000
+
+  # Remote control (profile "rustdesk"): RustDesk server and RustDesk client in the browser.
+  # With an existing RustDesk server use profile "remote-web" instead.
+  # Common network of the three RustDesk services. It belongs to none of them, so each one can restart without cutting off the others.
+  rustdesk-net:
+    <<: *hardening
+    profiles: [rustdesk]
+    build: { context: ., target: rmm }
+    image: crmm/server:local
+    command: ["sleep", "infinity"]
+    init: true
+    read_only: true
+    mem_limit: 32m
+    # Clients come in over port 443 (WebSocket through the proxy). These ports are only for direct connections: RUSTDESK_BIND=0.0.0.0
+    ports:
+      - "${RUSTDESK_BIND:-127.0.0.1}:21115:21115"
+      - "${RUSTDESK_BIND:-127.0.0.1}:21116:21116"
+      - "${RUSTDESK_BIND:-127.0.0.1}:21116:21116/udp"
+      - "${RUSTDESK_BIND:-127.0.0.1}:21117:21117"
+    networks:
+      default:
+        # The browser client reaches the server directly, without a detour through the router
+        aliases: [rustdesk-id, "${RMM_RUSTDESK_HOST:-rustdesk.invalid}"]
+  rustdesk-id:
+    <<: *hardening
+    profiles: [rustdesk]
+    image: rustdesk/rustdesk-server:1.1.16
+    command: hbbs -k _ -r ${RMM_RUSTDESK_HOST:-}:21117
+    network_mode: service:rustdesk-net
+    volumes: ["rustdesk_data:/root"]
+    depends_on: &rustdesk-net { rustdesk-net: { condition: service_started, restart: true } }
+  rustdesk-relay:
+    <<: *hardening
+    profiles: [rustdesk]
+    image: rustdesk/rustdesk-server:1.1.16
+    command: hbbr -k _
+    network_mode: service:rustdesk-net
+    volumes: ["rustdesk_data:/root"]
+    depends_on:
+      <<: *rustdesk-net
+      rustdesk-id: { condition: service_started }
+  # Registers devices that come in over port 443 at the RustDesk server
+  rustdesk-gateway:
+    <<: *hardening
+    profiles: [rustdesk]
+    build: { context: ., target: rmm }
+    image: crmm/server:local
+    command: ["dotnet", "Crmm.dll", "rustdesk-gateway"]
+    network_mode: service:rustdesk-net
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 512m
+    depends_on: *rustdesk-net
+
+  remote-web:
+    <<: *hardening
+    profiles: [rustdesk, remote-web]
+    build:
+      context: ./remote-web
+      args: { RUSTDESK_VERSION: "${RUSTDESK_WEB_VERSION:-latest}" }
+    image: crmm/remote-web:local
+    # Root only starts the sessions, each session runs as an own unprivileged user
+    cap_add: [SETUID, SETGID, KILL, DAC_OVERRIDE]
+    environment:
+      TZ: ${TZ:-UTC}
+      REMOTE_ORIGIN: ${RMM_RUSTDESK_WEB_URL:-}
+      REMOTE_TICKET_KEY: ${REMOTE_TICKET_KEY:-}
+      REMOTE_KEYBOARD: ${REMOTE_KEYBOARD:-us}
+      REMOTE_IDLE_MINUTES: ${REMOTE_IDLE_MINUTES:-15}
+      RMM_BASE_URL: https://${RMM_DOMAIN}
+      RMM_BRAND_NAME: ${RMM_BRAND_NAME:-C'RMM}
+      RMM_RUSTDESK_HOST: ${RMM_RUSTDESK_HOST:-}
+      RMM_RUSTDESK_KEY: ${RMM_RUSTDESK_KEY:-}
+      RMM_RUSTDESK_WEBSOCKET: ${RMM_RUSTDESK_WEBSOCKET:-N}
+      COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}
+      RMM_TRUSTED_PROXY_IPS: ${DOCKER_NET_PREFIX:-172.30.250}.2
+    read_only: true
+    tmpfs: ["/tmp", "/sessions:mode=1777"]
+    shm_size: 256m
+    mem_limit: ${REMOTE_MEMORY:-3g}
+    pids_limit: 2048
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${DOCKER_NET_PREFIX:-172.30.250}.0/24
+          # Dynamic addresses come from the upper half, so .2 and .3 stay free for the proxies
+          ip_range: ${DOCKER_NET_PREFIX:-172.30.250}.128/25
+
+volumes:
+  rmm_data:
+  feed_data:
+  agent_state:
+  cve_data:
+  caddy_data:
+  proxy_logs:
+  crowdsec_config:
+  crowdsec_data:
+  rustdesk_data:
+  android_keys:

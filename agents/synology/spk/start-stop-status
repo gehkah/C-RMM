@@ -1,0 +1,97 @@
+#!/bin/sh
+PKG_NAME="crmm"
+PKG_DIR="${SYNOPKG_PKGDEST:-/var/packages/${PKG_NAME}/target}"
+VAR_DIR="${SYNOPKG_PKGVAR:-/var/packages/${PKG_NAME}/var}"
+AGENT_PY="${PKG_DIR}/bin/syno-rmm-agent.py"
+PID_FILE="${VAR_DIR}/agent.pid"
+LOG_FILE="${VAR_DIR}/agent.log"
+ROOT_RCD="/usr/local/etc/rc.d/S99crmm.sh"
+
+find_py() {
+    for c in /usr/bin/python3 /usr/local/bin/python3 /var/packages/Python3k/target/usr/local/bin/python3 /var/packages/py3k/target/usr/local/bin/python3 /usr/bin/python; do
+        [ -x "$c" ] && { echo "$c"; return 0; }
+    done
+    command -v python3 2>/dev/null || command -v python 2>/dev/null
+}
+
+is_running() {
+    if [ -f "${PID_FILE}" ]; then
+        P="$(cat "${PID_FILE}" 2>/dev/null || true)"
+        if [ -n "${P}" ] && [ -d "/proc/${P}" ]; then
+            return 0
+        fi
+    fi
+    if [ "$(id -u)" -eq 0 ] && [ -x "${ROOT_RCD}" ]; then
+        "${ROOT_RCD}" status >/dev/null 2>&1 && return 0
+    fi
+    return 1
+}
+
+case "${1:-status}" in
+    start)
+        mkdir -p "${VAR_DIR}" 2>/dev/null || true
+        if [ "$(id -u)" -eq 0 ] && [ -x "${PKG_DIR}/bin/enable-root.sh" ]; then
+            "${PKG_DIR}/bin/enable-root.sh" >> "${LOG_FILE}" 2>&1 && exit 0
+        fi
+        if is_running; then
+            exit 0
+        fi
+        PY_EXE="$(find_py || true)"
+        if [ -z "${PY_EXE}" ]; then
+            exit 1
+        fi
+        RMM_CONFIG_DIR="${VAR_DIR}" nohup "${PY_EXE}" "${AGENT_PY}" >> "${LOG_FILE}" 2>&1 &
+        echo $! > "${PID_FILE}"
+        exit 0
+        ;;
+    stop)
+        if [ -f "${PID_FILE}" ]; then
+            P="$(cat "${PID_FILE}" 2>/dev/null || true)"
+            [ -n "${P}" ] && kill "${P}" 2>/dev/null || true
+            rm -f "${PID_FILE}"
+        fi
+        if [ "$(id -u)" -eq 0 ] && [ -x "${ROOT_RCD}" ]; then
+            "${ROOT_RCD}" stop >/dev/null 2>&1 || true
+        fi
+        exit 0
+        ;;
+    status)
+        if is_running; then
+            exit 0
+        fi
+        # Echte Liveness-Pruefung des Root-Daemons (Audit #10: root-eigen & Heartbeat < 180s frisch!)
+        HB_PUBLIC="/usr/local/etc/crmm/public/root-daemon.heartbeat"
+        HB_LEGACY="/usr/local/etc/crmm/root-daemon.heartbeat"
+        PY_EXE="$(find_py || true)"
+        if [ -n "${PY_EXE}" ]; then
+            if "${PY_EXE}" - "${HB_PUBLIC}" "${HB_LEGACY}" <<'PYHB'
+import os, stat, sys, time
+now = time.time()
+for p in sys.argv[1:]:
+    try:
+        st = os.lstat(p)
+        if stat.S_ISREG(st.st_mode) and st.st_uid == 0 and (now - st.st_mtime) < 180:
+            sys.exit(0)
+    except Exception:
+        pass
+sys.exit(1)
+PYHB
+            then
+                exit 0
+            fi
+        elif [ -f "/var/run/crmm-syno-rmm.pid" ]; then
+            RP="$(cat "/var/run/crmm-syno-rmm.pid" 2>/dev/null || true)"
+            if [ -n "${RP}" ] && [ -d "/proc/${RP}" ]; then
+                exit 0
+            fi
+        fi
+        exit 3
+        ;;
+    log)
+        echo "${LOG_FILE}"
+        exit 0
+        ;;
+    *)
+        exit 0
+        ;;
+esac

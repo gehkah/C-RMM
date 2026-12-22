@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Only used to run "dotnet pack" with a nuspec file -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <NuspecFile>crmm-agent.nuspec</NuspecFile>
+    <NuspecProperties>version=$(AgentVersion)</NuspecProperties>
+    <NoBuild>true</NoBuild>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <NoWarn>$(NoWarn);NU5100;NU5110;NU5111;NU5125;NU5128</NoWarn>
+  </PropertyGroup>
+</Project>

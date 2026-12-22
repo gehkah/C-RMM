@@ -1,0 +1,3796 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>__APP_NAME__</title>
+<style>
+:root {
+    --bg: __BG_HEX__;
+    --bg-elev: #0f172a;
+    --bg-card: rgba(15, 23, 42, 0.88);
+    --bg-card-hover: rgba(30, 41, 59, 0.92);
+    --border: rgba(148, 163, 184, 0.16);
+    --accent: __ACCENT_HEX__;
+    --accent2: __ACCENT2_HEX__;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --ok: #22c55e;
+    --warn: #f97316;
+    --err: #f43f5e;
+    --syno: #a855f7;
+    --radius: 14px;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+    margin: 0; padding: 0;
+    width: 100%; height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overflow: hidden;
+    user-select: none;
+}
+input, textarea, select, pre { user-select: text; font-family: inherit; }
+
+.app-shell {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+}
+
+/* Top Bar */
+.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    background: rgba(11, 18, 34, 0.96);
+    border-bottom: 1px solid var(--border);
+    z-index: 30;
+}
+.brand-wrap {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+}
+.brand-badge {
+    width: 34px; height: 34px;
+    border-radius: 10px;
+    flex-shrink: 0;
+}
+.brand-titles { min-width: 0; }
+.brand-name {
+    font-size: 0.95rem; font-weight: 800; letter-spacing: 0.2px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.brand-sub {
+    font-size: 0.72rem; color: var(--muted);
+    display: flex; align-items: center; gap: 5px;
+}
+.dot-live {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--ok); display: inline-block;
+    box-shadow: 0 0 6px var(--ok);
+}
+.top-actions {
+    display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+}
+.pill-btn {
+    border: 1px solid var(--border);
+    background: rgba(30, 41, 59, 0.75);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 7px 10px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px;
+}
+.pill-btn:active { transform: scale(0.96); }
+.pill-btn.active-pikett {
+    border-color: var(--ok);
+    background: rgba(34, 197, 94, 0.18);
+    color: #86efac;
+}
+
+/* Update Banner */
+.update-banner {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 14px;
+    background: linear-gradient(90deg, rgba(0,140,199,0.22), rgba(16,185,129,0.22));
+    border-bottom: 1px solid var(--accent2);
+    font-size: 0.78rem;
+}
+
+/* Main Workspace */
+.workspace {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+    position: relative;
+}
+.rail-nav { display: none; }
+.content-area {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px 12px 24px 12px;
+}
+
+.tab-page { display: none; }
+.tab-page.active { display: block; }
+
+/* Bottom Nav (Phone - 5 Tabs) */
+.bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    background: rgba(11, 18, 34, 0.98);
+    border-top: 1px solid var(--border);
+    padding: 4px 2px calc(4px + env(safe-area-inset-bottom, 0px)) 2px;
+    z-index: 30;
+}
+.gen-seg {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 4px;
+    margin-bottom: 11px;
+}
+.gen-seg-btn {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    border-radius: 9px;
+    padding: 8px 6px;
+    font-size: 0.73rem;
+    font-weight: 800;
+    cursor: pointer;
+    text-align: center;
+}
+.gen-seg-btn.active {
+    background: rgba(124, 58, 237, 0.28);
+    border-color: rgba(167, 139, 250, 0.6);
+    color: #f5f3ff;
+}
+.lbl-sm {
+    display: block;
+    font-size: 0.73rem;
+    font-weight: 700;
+    color: var(--muted);
+    margin: 8px 0 4px 2px;
+}
+.pkg-suggest-box {
+    max-height: 185px;
+    overflow-y: auto;
+    background: #0b1324;
+    border: 1px solid var(--accent2);
+    border-radius: 10px;
+    margin-top: 4px;
+    display: none;
+}
+.pkg-suggest-item {
+    padding: 8px 11px;
+    font-size: 0.78rem;
+    border-bottom: 1px solid rgba(148,163,184,0.1);
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.pkg-suggest-item:active { background: rgba(0,140,199,0.22); }
+.rollout-cmd {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.71rem;
+    padding: 8px 10px;
+    background: #020617;
+    color: #b0e2f6;
+}
+.pt-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
+    margin-top: 8px;
+}
+.nav-item {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    padding: 6px 4px;
+    border-radius: 11px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    font-size: 0.69rem;
+    font-weight: 700;
+    cursor: pointer;
+    position: relative;
+}
+.nav-item .nav-ico { font-size: 1.16rem; line-height: 1.15; }
+.nav-item.active {
+    color: var(--accent2);
+    background: rgba(148, 163, 184, 0.09);
+}
+.nav-badge {
+    position: absolute;
+    top: 3px;
+    right: calc(50% - 22px);
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    border-radius: 9px;
+    background: var(--err);
+    color: #fff;
+    font-size: 0.64rem;
+    font-weight: 800;
+    display: none;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Cards & KPI Grid */
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 9px;
+    margin-bottom: 14px;
+}
+.kpi-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 11px 13px;
+}
+.kpi-lbl { font-size: 0.72rem; color: var(--muted); font-weight: 600; }
+.kpi-val { font-size: 1.38rem; font-weight: 800; margin-top: 3px; }
+.kpi-sub { font-size: 0.69rem; color: var(--muted); margin-top: 2px; }
+
+.section-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 14px 2px 8px 2px;
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: #e2e8f0;
+}
+.card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px;
+    margin-bottom: 9px;
+}
+.card.alert-help { border-color: rgba(244, 63, 94, 0.55); background: rgba(69, 10, 26, 0.35); }
+.card.alert-zbx { border-color: rgba(249, 115, 22, 0.55); background: rgba(67, 20, 7, 0.35); }
+.card.alert-quar { border-color: rgba(1, 160, 226, 0.52); background: rgba(12, 45, 72, 0.35); }
+
+.empty-box {
+    background: rgba(15, 23, 42, 0.52);
+    border: 1px dashed var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.78rem;
+    margin-bottom: 10px;
+}
+
+/* Buttons */
+.btn-row { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
+.act-btn {
+    border: 1px solid var(--border);
+    background: rgba(30, 41, 59, 0.9);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 9px 12px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
+.act-btn:active { transform: scale(0.97); }
+.act-btn.primary {
+    background: rgba(0, 140, 199, 0.22);
+    border-color: var(--accent2);
+    color: #e0f2fe;
+}
+.act-btn.success {
+    background: rgba(34, 197, 94, 0.2);
+    border-color: rgba(74, 222, 128, 0.55);
+    color: #bbf7d0;
+}
+.act-btn.warn {
+    background: rgba(249, 115, 22, 0.2);
+    border-color: rgba(251, 146, 60, 0.55);
+    color: #fed7aa;
+}
+.act-btn.danger {
+    background: rgba(244, 63, 94, 0.18);
+    border-color: rgba(251, 113, 133, 0.5);
+    color: #fecdd3;
+}
+.act-btn.syno {
+    background: rgba(168, 85, 247, 0.22);
+    border-color: rgba(192, 132, 252, 0.55);
+    color: #f3e8ff;
+}
+
+/* Search & Filter Strip */
+.filter-box {
+    position: sticky;
+    top: -12px;
+    background: var(--bg);
+    padding: 4px 0 9px 0;
+    z-index: 15;
+}
+.search-row {
+    display: flex;
+    gap: 7px;
+    margin-bottom: 8px;
+}
+.inp {
+    width: 100%;
+    background: rgba(15, 23, 42, 0.95);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 11px;
+    padding: 10px 12px;
+    font-size: 0.84rem;
+    outline: none;
+}
+.inp:focus { border-color: var(--accent2); }
+.chip-scroll {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+}
+.chip-scroll::-webkit-scrollbar { display: none; }
+.chip {
+    border: 1px solid var(--border);
+    background: rgba(15, 23, 42, 0.85);
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 6px 11px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.chip.active {
+    background: rgba(0, 140, 199, 0.22);
+    border-color: var(--accent2);
+    color: #fff;
+}
+
+/* Host Cards */
+.hosts-master-detail { display: block; }
+.host-detail-pane { display: none; }
+
+.host-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 11px 12px;
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: border-color 0.15s;
+}
+.host-card.selected { border-color: var(--accent2); background: var(--bg-card-hover); }
+.hc-top {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.hc-name-wrap {
+    display: flex; align-items: center; gap: 7px; min-width: 0;
+}
+.status-dot {
+    width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0;
+}
+.status-dot.on { background: var(--ok); box-shadow: 0 0 7px var(--ok); }
+.status-dot.off { background: #475569; }
+.hc-name {
+    font-weight: 800; font-size: 0.9rem;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tag {
+    font-size: 0.66rem; font-weight: 800;
+    padding: 2px 6px; border-radius: 6px;
+    border: 1px solid rgba(148,163,184,0.25);
+    background: rgba(30,41,59,0.8);
+    color: #cbd5e1;
+    white-space: nowrap;
+}
+.tag.win { color: #5cc4ee; border-color: rgba(1,160,226,0.35); }
+.tag.lin { color: #fdba74; border-color: rgba(251,146,60,0.35); }
+.tag.syno { color: #e9d5ff; border-color: rgba(192,132,252,0.45); background: rgba(88,28,135,0.35); }
+.tag.warn { color: #fed7aa; border-color: rgba(249,115,22,0.5); background: rgba(124,45,18,0.35); }
+.tag.err { color: #fecdd3; border-color: rgba(244,63,94,0.5); background: rgba(136,19,55,0.38); }
+
+.hc-meta {
+    font-size: 0.73rem; color: var(--muted);
+    margin-top: 5px;
+    display: flex; flex-wrap: wrap; gap: 6px 10px;
+}
+.hc-quick {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: 8px; padding-top: 7px;
+    border-top: 1px solid rgba(148,163,184,0.1);
+    gap: 6px;
+}
+.mini-metrics {
+    font-size: 0.7rem; color: #cbd5e1;
+    display: flex; gap: 8px; flex-wrap: wrap;
+}
+.mini-btn {
+    border: 1px solid rgba(1,160,226,0.4);
+    background: rgba(0,140,199,0.16);
+    color: #b0e2f6;
+    border-radius: 8px;
+    padding: 5px 9px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+/* Host Detail Bottom Sheet (Phone) / Right Pane (Tablet) */
+.sheet-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.76);
+    z-index: 60;
+    align-items: flex-end;
+    justify-content: center;
+}
+.sheet-backdrop.open { display: flex; }
+.sheet-box {
+    width: 100%;
+    max-width: 680px;
+    max-height: 89vh;
+    background: #0b1324;
+    border-top: 1px solid var(--accent2);
+    border-radius: 20px 20px 0 0;
+    padding: 14px 14px calc(18px + env(safe-area-inset-bottom, 0px)) 14px;
+    overflow-y: auto;
+}
+.action-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin: 10px 0;
+}
+.spec-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
+    margin: 10px 0;
+}
+.spec-item {
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 10px;
+}
+.spec-k { font-size: 0.67rem; color: var(--muted); }
+.spec-v { font-size: 0.8rem; font-weight: 700; margin-top: 2px; word-break: break-word; }
+
+.hist-list {
+    max-height: 190px;
+    overflow-y: auto;
+    background: rgba(2, 6, 23, 0.55);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px;
+    font-size: 0.72rem;
+}
+.hist-row {
+    padding: 5px 4px;
+    border-bottom: 1px solid rgba(148,163,184,0.08);
+    line-height: 1.35;
+}
+.hist-row:last-child { border-bottom: none; }
+
+/* Mobile Live Terminal */
+.term-box {
+    background: #030712;
+    border: 1px solid rgba(1, 160, 226, 0.35);
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+.term-screen {
+    margin: 0;
+    padding: 10px;
+    height: 310px;
+    overflow-y: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.75rem;
+    line-height: 1.38;
+    color: #a7f3d0;
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+.term-keybar {
+    display: flex;
+    gap: 5px;
+    overflow-x: auto;
+    padding: 6px 8px;
+    background: #0f172a;
+    border-top: 1px solid var(--border);
+}
+.tkey {
+    border: 1px solid rgba(148,163,184,0.28);
+    background: #1e293b;
+    color: #e2e8f0;
+    border-radius: 7px;
+    padding: 6px 9px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    font-family: ui-monospace, monospace;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.term-input-row {
+    display: flex;
+    gap: 6px;
+    padding: 8px;
+    background: #0b1324;
+    border-top: 1px solid var(--border);
+}
+
+/* Settings Switch Row */
+.setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 9px;
+}
+.setting-title { font-size: 0.85rem; font-weight: 700; }
+.setting-desc { font-size: 0.72rem; color: var(--muted); margin-top: 3px; line-height: 1.35; }
+
+/* Toast */
+.toast {
+    position: fixed;
+    bottom: 74px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.96);
+    border: 1px solid var(--accent2);
+    color: #fff;
+    padding: 9px 15px;
+    border-radius: 12px;
+    font-size: 0.79rem;
+    font-weight: 700;
+    z-index: 99;
+    display: none;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    max-width: 92vw;
+    text-align: center;
+}
+
+/* Tablet Landscape Split-Screen (>= 840px) */
+@media (min-width: 840px) {
+    .bottom-nav { display: none; }
+    .rail-nav {
+        display: flex;
+        flex-direction: column;
+        width: 190px;
+        background: rgba(11, 18, 34, 0.96);
+        border-right: 1px solid var(--border);
+        padding: 12px 8px;
+        gap: 6px;
+        flex-shrink: 0;
+    }
+    .rail-btn {
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--muted);
+        border-radius: 11px;
+        padding: 11px 12px;
+        font-size: 0.82rem;
+        font-weight: 700;
+        text-align: left;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+    .rail-btn.active {
+        background: rgba(0, 140, 199, 0.16);
+        border-color: rgba(1, 160, 226, 0.35);
+        color: #fff;
+    }
+    .kpi-grid { grid-template-columns: repeat(4, 1fr); }
+    .hosts-master-detail {
+        display: grid;
+        grid-template-columns: minmax(310px, 44%) 1fr;
+        gap: 14px;
+        align-items: start;
+    }
+    .host-detail-pane {
+        display: block;
+        position: sticky;
+        top: 0;
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 14px;
+        max-height: calc(100vh - 96px);
+        overflow-y: auto;
+    }
+    .term-screen { height: 430px; }
+}
+</style>
+</head>
+<body>
+<div class="app-shell">
+    <div class="topbar">
+        <div class="brand-wrap">
+            <img class="brand-badge" src="/logo.svg" alt="" width="34" height="34">
+            <div class="brand-titles">
+                <div class="brand-name" id="brand-title">__APP_NAME__</div>
+                <div class="brand-sub">
+                    <span class="dot-live"></span>
+                    <span id="top-online-summary">Synchronisiere Flotte...</span>
+                </div>
+            </div>
+        </div>
+        <div class="top-actions">
+            <button type="button" class="pill-btn" id="btn-top-pikett" onclick="togglePikettMode()">🔔 <span id="lbl-top-pikett">Pikett</span></button>
+            <button type="button" class="pill-btn" id="btn-top-lock" onclick="lockAppNow()" title="App sofort biometrisch sperren">🔒</button>
+            <button type="button" class="pill-btn" onclick="refreshAllData(true)" title="Jetzt synchronisieren">🔄</button>
+        </div>
+    </div>
+
+    <div class="update-banner" id="apk-update-banner">
+        <div>📲 <strong id="apk-update-text">Neue App-Version verfügbar</strong></div>
+        <button type="button" class="act-btn primary" style="padding:6px 11px;font-size:0.74rem;" onclick="downloadApkUpdate()">Jetzt installieren</button>
+    </div>
+
+    <div class="workspace">
+        <!-- Tablet Side Navigation Rail -->
+        <div class="rail-nav">
+            <button type="button" class="rail-btn active" data-tab="cockpit" onclick="switchTab('cockpit')">
+                <span>🏠 Cockpit</span><span id="rail-badge-cockpit" class="tag err" style="display:none;">0</span>
+            </button>
+            <button type="button" class="rail-btn" data-tab="hosts" onclick="switchTab('hosts')">
+                <span>🖥️ Hosts</span><span id="rail-badge-hosts" class="tag">0</span>
+            </button>
+            <button type="button" class="rail-btn" data-tab="generator" onclick="switchTab('generator')">
+                <span>⚙️ Generator</span>
+            </button>
+            <button type="button" class="rail-btn" data-tab="remote" onclick="switchTab('remote')">
+                <span>🕹️ Remote</span>
+            </button>
+            <button type="button" class="rail-btn" data-tab="terminal" onclick="switchTab('terminal')">
+                <span>&gt;_ Terminal &amp; App</span>
+            </button>
+            <div style="flex:1;"></div>
+            <button type="button" class="act-btn" style="width:100%;justify-content:flex-start;" onclick="openFullWebDashboard()">🌐 Voll-Dashboard</button>
+        </div>
+
+        <div class="content-area" id="main-scroll">
+            <!-- ==================== TAB 1: COCKPIT ==================== -->
+            <section class="tab-page active" id="page-cockpit">
+                <div class="kpi-grid">
+                    <div class="kpi-card" onclick="setHostChipAndGo('online')">
+                        <div class="kpi-lbl">Online Systeme</div>
+                        <div class="kpi-val" id="kpi-online" style="color:var(--ok);">–</div>
+                        <div class="kpi-sub" id="kpi-total-sub">von – verwalteten Hosts</div>
+                    </div>
+                    <div class="kpi-card" onclick="setHostChipAndGo('updates')">
+                        <div class="kpi-lbl">Updates / Reboot</div>
+                        <div class="kpi-val" id="kpi-updates" style="color:var(--warn);">–</div>
+                        <div class="kpi-sub" id="kpi-reboot-sub">– Neustarts pendent</div>
+                    </div>
+                    <div class="kpi-card" onclick="setHostChipAndGo('synology')">
+                        <div class="kpi-lbl">OS-Verteilung</div>
+                        <div class="kpi-val" id="kpi-os-mix" style="font-size:1.08rem;">–</div>
+                        <div class="kpi-sub" id="kpi-sites-sub">– Standorte aktiv</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-lbl">Laufende Jobs</div>
+                        <div class="kpi-val" id="kpi-jobs" style="color:var(--accent2);">0</div>
+                        <div class="kpi-sub" id="kpi-user-sub">Authelia 2FA aktiv</div>
+                    </div>
+                </div>
+
+                <div class="card" style="border-color:rgba(167,139,250,0.48);background:linear-gradient(135deg,rgba(88,28,135,0.28),rgba(15,23,42,0.9));display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;" onclick="switchTab('generator')">
+                    <div>
+                        <div style="font-weight:800;font-size:0.87rem;color:#ede9fe;">⚙️ Standort-Generator &amp; Patch Tuesday</div>
+                        <div style="font-size:0.72rem;color:#cbd5e1;margin-top:2px;">Standort- &amp; Flotten-Rollouts, Updates, Reboots, Abhängigkeiten &amp; Onboarding ohne Laptop</div>
+                    </div>
+                    <span class="tag syno" style="padding:5px 9px;font-size:0.74rem;">Öffnen →</span>
+                </div>
+
+                <div class="section-hdr">
+                    <span>🆘 Desktop-Hilfe-Anfragen</span>
+                    <span id="cnt-help-hdr" class="tag">0 offen</span>
+                </div>
+                <div id="list-help-requests"></div>
+
+                <div class="section-hdr">
+                    <span>🚨 Zabbix-Alarme (ab Average)</span>
+                    <button type="button" id="btn-zbx-ack-all" class="mini-btn" style="display:none;" onclick="ackZabbixAlert('', true)">✔ Alle quittieren</button>
+                </div>
+                <div id="list-zabbix-alerts"></div>
+
+                <div class="section-hdr">
+                    <span>🛡️ Onboarding-Quarantäne</span>
+                    <span id="cnt-quar-hdr" class="tag">0 neu</span>
+                </div>
+                <div id="list-quarantine"></div>
+
+                <div class="section-hdr">
+                    <span>⏳ Aktive RMM-Jobs</span>
+                    <span id="cnt-jobs-hdr" class="tag">0 aktiv</span>
+                </div>
+                <div id="list-active-jobs"></div>
+            </section>
+
+            <!-- ==================== TAB 2: HOSTS ==================== -->
+            <section class="tab-page" id="page-hosts">
+                <div class="filter-box">
+                    <div class="search-row">
+                        <input type="search" id="host-search" class="inp" placeholder="🔍 Host, Standort, IP, Benutzer oder Notiz..." oninput="renderHostsList()">
+                        <select id="site-filter" class="inp" style="max-width:145px;" onchange="renderHostsList()">
+                            <option value="">📍 Alle Standorte</option>
+                        </select>
+                    </div>
+                    <div class="chip-scroll" id="host-chips">
+                        <button type="button" class="chip active" data-chip="all" onclick="selectHostChip('all')">Alle</button>
+                        <button type="button" class="chip" data-chip="online" onclick="selectHostChip('online')">🟢 Online</button>
+                        <button type="button" class="chip" data-chip="windows" onclick="selectHostChip('windows')">🪟 Windows</button>
+                        <button type="button" class="chip" data-chip="hyperv" onclick="selectHostChip('hyperv')">🟦 Hyper-V</button>
+                        <button type="button" class="chip" data-chip="pve" onclick="selectHostChip('pve')">🟧 Proxmox VE</button>
+                        <button type="button" class="chip" data-chip="linux" onclick="selectHostChip('linux')">🐧 Linux / LXC</button>
+                        <button type="button" class="chip" data-chip="synology" onclick="selectHostChip('synology')">🗄️ Synology NAS</button>
+                        <button type="button" class="chip" data-chip="updates" onclick="selectHostChip('updates')">⚠️ Updates / Reboot</button>
+                        <button type="button" class="chip" data-chip="cve" onclick="selectHostChip('cve')">🛡️ Krit. CVE</button>
+                    </div>
+                </div>
+
+                <div class="hosts-master-detail">
+                    <div id="hosts-list-container"></div>
+                    <div class="host-detail-pane" id="tablet-host-detail">
+                        <div class="empty-box">Tippe links auf ein System, um Telemetrie, RustDesk, Terminal, Updates &amp; Aktionen zu steuern.</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== TAB 2B: STANDORT-GENERATOR & PATCH TUESDAY ==================== -->
+            <section class="tab-page" id="page-generator">
+                <div class="card" style="border-color:rgba(167,139,250,0.42);padding:11px 12px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+                        <div style="font-weight:800;font-size:0.88rem;color:#ede9fe;">⚙️ Standort-Generator &amp; Flotten-Steuerung</div>
+                        <span class="tag syno" id="gen-repo-count-badge">Repo bereit</span>
+                    </div>
+                    <label class="lbl-sm" style="margin-top:2px;">📍 Ziel-Standort wählen (gilt für alle 3 Bereiche):</label>
+                    <select id="gen-site-select" class="inp" onchange="onGenSiteChanged()"></select>
+                </div>
+
+                <div class="gen-seg">
+                    <button type="button" class="gen-seg-btn active" id="gen-subbtn-actions" onclick="switchGenSubTab('actions')">🚀 Patch &amp; Aktionen</button>
+                    <button type="button" class="gen-seg-btn" id="gen-subbtn-sites" onclick="switchGenSubTab('sites')">🏢 Standorte &amp; GPO</button>
+                    <button type="button" class="gen-seg-btn" id="gen-subbtn-rollout" onclick="switchGenSubTab('rollout')">🐧 Onboarding</button>
+                </div>
+
+                <!-- SUB-PANE 1: GENERATOR & PATCH-TUESDAY AKTIONEN -->
+                <div id="gen-subpane-actions">
+                    <div class="card">
+                        <div style="font-weight:800;font-size:0.85rem;margin-bottom:4px;">🎯 Gezielte Standort- / Plattform-Aktion</div>
+                        <label class="lbl-sm">🎯 Zielgruppe / Plattform (Online-Systeme):</label>
+                        <select id="gen-target-select" class="inp" onchange="updateGenPreview()">
+                            <option value="both">🌐 Alle Geräte (Windows, Linux &amp; Synology)</option>
+                            <option value="win_all">🪟 Nur Windows (Clients &amp; Server)</option>
+                            <option value="clients">💻 Nur Windows-Clients (Arbeitsplätze)</option>
+                            <option value="servers">🛡️ Nur Windows-Server</option>
+                            <option value="win_hyperv">🟦 Nur Windows Hyper-V Hosts</option>
+                            <option value="updates_pending">📦 Nur Systeme mit gefundenen pendenten Updates</option>
+                            <option value="reboot_pending">🔄 Nur Systeme mit ausstehendem Neustart (Reboot nötig)</option>
+                            <option value="linux_all">🐧 Nur Linux-Systeme (Ubuntu / Debian / LXC / PVE)</option>
+                            <option value="linux_lxc">📦 Nur Linux LXC-Container</option>
+                            <option value="linux_vm_phys">🖥️ Nur Linux VMs &amp; Physisch (ohne LXC/PVE/NAS)</option>
+                            <option value="linux_pve">🟧 Nur Proxmox VE Hypervisor (PVE)</option>
+                            <option value="synology_all">🗄️ Nur Synology NAS (DSM 5.2 – 7.4+)</option>
+                        </select>
+
+                        <label class="lbl-sm">⚡ Aktion ausführen:</label>
+                        <select id="gen-action-select" class="inp" onchange="onGenActionSelectChange()">
+                            <option value="winupdate_search">🔍 Updates suchen (Windows Update / Linux APT / Synology)</option>
+                            <option value="winupdate_install">💻 Pendente System-/APT-/Synology-Updates installieren</option>
+                            <option value="search_and_install">⚡ Updates suchen und direkt installieren</option>
+                            <option value="upgrade_all">🚀 Alle Pakete aktualisieren (Choco / APT / synopkg)</option>
+                            <option value="syno_pkg_upgrade_all">📦 Synology: Nur Paket-Zentrum Apps aktualisieren (synopkg)</option>
+                            <option value="syno_dsm_upgrade">🛡️ Synology: Vollständiges DSM-OS-Upgrade (RAID-PreFlight &amp; Reboot)</option>
+                            <option value="upgrade_kiosk">⚡ Agent / Kiosk aktualisieren (Windows / Linux / Synology)</option>
+                            <option value="install_missing_pswu">🧩 Fehlendes PSWindowsUpdate nachinstallieren (Windows)</option>
+                            <option value="cve_scan">🛡️ CVE-Schwachstellen-Scan auf Zielgruppe starten</option>
+                            <option value="install_single_pkg">📦 Einzelnes Paket installieren (Choco / APT / Synology SPK)</option>
+                            <option value="uninstall_single_pkg">🗑️ Einzelnes Paket deinstallieren</option>
+                            <option value="winupdate_reboot">🔄 System-Neustart auslösen (Hyper-V, PVE &amp; NAS geschützt)</option>
+                        </select>
+
+                        <div id="gen-pkg-wrap" style="display:none;">
+                            <label class="lbl-sm">📦 Paketname (Chocolatey-Katalog, APT oder Synology SPK):</label>
+                            <input type="search" id="gen-pkg-input" class="inp" placeholder="Tippen zum Suchen (z. B. firefox, 7zip, dglabguard, htop)..." autocomplete="off" oninput="onGenPkgInput(this.value)">
+                            <div id="gen-pkg-suggest" class="pkg-suggest-box"></div>
+                        </div>
+
+                        <div id="gen-preview-box" style="margin-top:10px;padding:9px 11px;border-radius:10px;background:rgba(2,6,23,0.65);border:1px solid rgba(1,160,226,0.32);font-size:0.76rem;line-height:1.4;"></div>
+                        <div id="gen-preview-hosts" style="display:none;margin-top:7px;max-height:130px;overflow-y:auto;padding:7px;border-radius:9px;background:rgba(2,6,23,0.55);border:1px solid var(--border);font-size:0.71rem;color:#cbd5e1;"></div>
+
+                        <div style="display:flex;gap:7px;margin-top:10px;">
+                            <button type="button" class="act-btn primary" id="btn-gen-execute" style="flex:1;padding:11px;" onclick="executeMobileGeneratorAction()">🚀 Generator-Aktion starten</button>
+                            <button type="button" class="act-btn" onclick="toggleGenHostsPreview()">👁️ Hosts</button>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                            <div style="font-weight:800;font-size:0.85rem;">⚡ Patch-Tuesday 1-Tipp-Steuerung</div>
+                            <span class="tag" id="pt-scope-badge">Flottenweit</span>
+                        </div>
+                        <div style="font-size:0.72rem;color:var(--muted);margin-top:3px;">
+                            Wird auf den oben gewählten Standort (oder <em>ALLE Standorte</em>) angewendet. Laufende Duplikat-Jobs werden automatisch übersprungen.
+                        </div>
+                        <div class="pt-grid">
+                            <button type="button" class="act-btn primary" onclick="quickPatchTuesday('search-all')">🔍 Alle suchen</button>
+                            <button type="button" class="act-btn success" onclick="quickPatchTuesday('install-clients')">💻 Win-Clients Upd</button>
+                            <button type="button" class="act-btn warn" onclick="quickPatchTuesday('install-servers')">🛡️ Win-Server Upd</button>
+                            <button type="button" class="act-btn success" onclick="quickPatchTuesday('install-linux')">🐧 Linux / APT Upd</button>
+                            <button type="button" class="act-btn syno" onclick="quickPatchTuesday('install-synology')">🗄️ Synology Patch</button>
+                            <button type="button" class="act-btn" onclick="quickPatchTuesday('upgrade-packages')">🚀 Choco Upgrade All</button>
+                            <button type="button" class="act-btn warn" onclick="quickPatchTuesday('reboot-clients-due')">🔄 Reboot fällige PCs</button>
+                            <button type="button" class="act-btn danger" onclick="quickPatchTuesday('reboot-servers-due')">🔄 Reboot fällige SRV</button>
+                            <button type="button" class="act-btn" onclick="quickPatchTuesday('reboot-linux')">🔄 Reboot Linux/LXC</button>
+                            <button type="button" class="act-btn" onclick="quickPatchTuesday('upgrade-agents')">⚡ Agenten / Kiosk</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUB-PANE 2: STANDORTE, PFLICHT-ABHÄNGIGKEITEN (GPO) & REGELN -->
+                <div id="gen-subpane-sites" style="display:none;">
+                    <div class="card" id="gen-gpo-card">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+                            <div style="font-weight:800;font-size:0.85rem;color:#fed7aa;">📌 Standort-Abhängigkeiten (GPO Pflicht-Software)</div>
+                            <button type="button" class="mini-btn" onclick="enforceSelectedSitePolicies('')">⚡ Jetzt prüfen</button>
+                        </div>
+                        <div id="gen-gpo-list"></div>
+                        <details id="gen-gpo-add-details" style="margin-top:8px;border-top:1px solid var(--border);padding-top:8px;">
+                            <summary style="cursor:pointer;font-size:0.78rem;font-weight:800;color:var(--accent2);">➕ Pflicht-Paket für gewählten Standort hinzufügen / ändern</summary>
+                            <div style="margin-top:8px;">
+                                <label class="lbl-sm">Paketname (z. B. dglabguard, firefox, 7zip):</label>
+                                <input type="text" id="gpo-pkg-id" class="inp" placeholder="Paket-ID eingeben..." autocomplete="off">
+                                <label class="lbl-sm">Zielgruppe am Standort:</label>
+                                <select id="gpo-scope" class="inp">
+                                    <option value="win_clients">💻 Nur Windows-Clients (ohne Server)</option>
+                                    <option value="win_all">🪟 Alle Windows-Systeme (Clients &amp; Server)</option>
+                                    <option value="win_servers">🛡️ Nur Windows-Server</option>
+                                    <option value="linux_all">🐧 Nur Linux-Systeme</option>
+                                    <option value="all">🌐 Alle Systeme am Standort</option>
+                                </select>
+                                <label class="lbl-sm">Zusätzliche Ausnahme-Hosts / Wildcards (optional, z. B. TERM*):</label>
+                                <input type="text" id="gpo-extra-hosts" class="inp" placeholder="z. B. TERM01, TERM02 oder TERM*">
+                                <label class="lbl-sm">Notiz (optional):</label>
+                                <input type="text" id="gpo-note" class="inp" placeholder="z. B. Pflicht-Agent Büro / Terminalserver">
+                                <label style="display:flex;align-items:center;gap:8px;font-size:0.77rem;margin:9px 2px;">
+                                    <input type="checkbox" id="gpo-keep-updated">
+                                    <span>🔄 Automatisch auf neuester Repo-Version halten (KeepUpdated)</span>
+                                </label>
+                                <button type="button" class="act-btn success" style="width:100%;" onclick="saveSiteDependencyPolicy()">💾 Pflicht-Paket speichern &amp; ausrollen</button>
+                            </div>
+                        </details>
+                    </div>
+
+                    <div class="card">
+                        <details id="gen-loc-edit-details">
+                            <summary style="cursor:pointer;font-size:0.84rem;font-weight:800;color:#5eead4;" id="gen-loc-form-title">📍 Standort neu anlegen / gewählten Standort bearbeiten</summary>
+                            <div style="margin-top:8px;">
+                                <input type="hidden" id="loc-orig-key" value="">
+                                <label class="lbl-sm">Standort-Name *</label>
+                                <input type="text" id="loc-name" class="inp" placeholder="z. B. Muster AG">
+                                <label class="lbl-sm">Standort-Key / Primär-IP (optional, sonst Auto)</label>
+                                <input type="text" id="loc-key" class="inp" placeholder="z. B. SITE-MUSTER oder WAN-IP">
+                                <label class="lbl-sm">Hostname-Präfixe (kommagetrennt)</label>
+                                <input type="text" id="loc-prefixes" class="inp" placeholder="z. B. MUS1, MUS2-">
+                                <label class="lbl-sm">WAN-IPs / Wildcards (kommagetrennt)</label>
+                                <input type="text" id="loc-wanips" class="inp" placeholder="z. B. 203.0.113.10, 198.51.100.*">
+                                <label class="lbl-sm">Hostname-Enthält-Filter (optional)</label>
+                                <input type="text" id="loc-contains" class="inp" placeholder="Optionaler Teilstring">
+                                <label class="lbl-sm">Kunden-E-Mail (optional)</label>
+                                <input type="email" id="loc-email" class="inp" placeholder="it@example.com">
+                                <label class="lbl-sm">Auto-CVE-Scan-Rhythmus</label>
+                                <select id="loc-cve-days" class="inp">
+                                    <option value="0">Aus (nur manuell)</option>
+                                    <option value="1">Täglich (24h)</option>
+                                    <option value="7" selected>Wöchentlich (7 Tage)</option>
+                                    <option value="14">Alle 14 Tage</option>
+                                    <option value="30">Monatlich (30 Tage)</option>
+                                </select>
+                                <div class="btn-row">
+                                    <button type="button" class="act-btn primary" style="flex:1;" onclick="saveMobileLocationRule()">💾 Standort speichern</button>
+                                    <button type="button" class="act-btn" onclick="resetMobileLocationForm()">➕ Neu / Leeren</button>
+                                </div>
+                            </div>
+                        </details>
+                    </div>
+
+                    <div class="section-hdr">
+                        <span>🏢 Alle Standorte &amp; Patch-Stand</span>
+                        <input type="search" id="sites-cards-filter" class="inp" style="max-width:165px;padding:6px 10px;font-size:0.75rem;" placeholder="🔍 Standort filtern..." oninput="renderSitesMatrixList()">
+                    </div>
+                    <div id="sites-matrix-list"></div>
+                </div>
+
+                <!-- SUB-PANE 3: ONBOARDING / ROLLOUT-BEFEHLE -->
+                <div id="gen-subpane-rollout" style="display:none;">
+                    <div class="card" id="gen-rollout-hint" style="font-size:0.75rem;color:#34d399;border-color:rgba(16,185,129,0.35);"></div>
+
+                    <div class="card">
+                        <div style="font-weight:800;font-size:0.8rem;color:#34d399;margin-bottom:6px;">🐧 Ubuntu / Debian / Proxmox VE (Einzel-Host, VM, LXC, Bare-Metal)</div>
+                        <input type="text" id="mgen-cmd-linux-single" class="inp rollout-cmd" readonly>
+                        <div class="btn-row"><button type="button" class="act-btn success" style="width:100%;" onclick="copyMobileRolloutCmd('mgen-cmd-linux-single','Linux Einzel-Rollout')">📋 Befehl kopieren</button></div>
+                    </div>
+
+                    <div class="card">
+                        <div style="font-weight:800;font-size:0.8rem;color:#fb923c;margin-bottom:6px;">🟧 Proxmox VE + ALLE laufenden Debian/Ubuntu LXC-Container (--deploy-lxc)</div>
+                        <input type="text" id="mgen-cmd-linux-pvelxc" class="inp rollout-cmd" readonly>
+                        <div class="btn-row"><button type="button" class="act-btn warn" style="width:100%;" onclick="copyMobileRolloutCmd('mgen-cmd-linux-pvelxc','PVE + LXC Sammel-Rollout')">📋 Befehl kopieren</button></div>
+                    </div>
+
+                    <div class="card">
+                        <div style="font-weight:800;font-size:0.8rem;color:#c4b5fd;margin-bottom:6px;">📦 Nur laufende LXC-Container auf PVE anbinden (--lxc-only)</div>
+                        <input type="text" id="mgen-cmd-linux-lxconly" class="inp rollout-cmd" readonly>
+                        <div class="btn-row"><button type="button" class="act-btn syno" style="width:100%;" onclick="copyMobileRolloutCmd('mgen-cmd-linux-lxconly','Nur-LXC Rollout')">📋 Befehl kopieren</button></div>
+                    </div>
+
+                    <div class="card">
+                        <div style="font-weight:800;font-size:0.8rem;color:#67e8f9;margin-bottom:6px;">🗄️ Synology NAS (Baujahr 2013 – 2026 • Paket-Zentrum .spk oder Root-1-Zeiler)</div>
+                        <div class="btn-row" style="margin-top:2px;margin-bottom:8px;">
+                            <button type="button" class="act-btn primary" style="flex:1;" onclick="downloadMobileSynoSpk('dsm7')">📥 .spk DSM 7.0–7.4+</button>
+                            <button type="button" class="act-btn" style="flex:1;" onclick="downloadMobileSynoSpk('dsm6')">📥 .spk DSM 5.2–6.2</button>
+                        </div>
+                        <input type="text" id="mgen-cmd-syno-sh" class="inp rollout-cmd" readonly>
+                        <div class="btn-row"><button type="button" class="act-btn primary" style="width:100%;" onclick="copyMobileRolloutCmd('mgen-cmd-syno-sh','Synology Root-Installer')">📋 1-Zeiler kopieren (Aufgabenplaner / SSH)</button></div>
+                    </div>
+
+                    <div class="card">
+                        <div style="font-weight:800;font-size:0.8rem;color:#01a0e2;margin-bottom:6px;">🪟 Windows PowerShell Onboarding (Admin-Shell – Choco Repo + Kiosk-Agent)</div>
+                        <input type="text" id="mgen-cmd-win-ps" class="inp rollout-cmd" readonly>
+                        <div class="btn-row"><button type="button" class="act-btn primary" style="width:100%;" onclick="copyMobileRolloutCmd('mgen-cmd-win-ps','Windows PowerShell Onboarding')">📋 PowerShell-Befehl kopieren</button></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== TAB 3: REMOTE (RUSTDESK) ==================== -->
+            <section class="tab-page" id="page-remote">
+                <div id="active-remote-banner"></div>
+
+                <div class="card">
+                    <div style="font-weight:800;font-size:0.88rem;margin-bottom:6px;">🖥️ Eingebettete RustDesk-Fernwartung starten</div>
+                    <div style="font-size:0.74rem;color:var(--muted);margin-bottom:10px;">
+                        Verbindet passwortlos direkt im integrierten In-App-Viewer (inkl. Techniker-Tastenleiste, Text-Injektor, Querformat &amp; Tablet-Split).
+                    </div>
+                    <input type="search" id="remote-search" class="inp" placeholder="🔍 Hostname oder Standort für Fernwartung suchen..." oninput="renderRemoteCandidates()">
+                    <div id="remote-candidates-list" style="margin-top:10px;"></div>
+                </div>
+
+                <div class="section-hdr"><span>🕘 Zuletzt verbundene Systeme</span></div>
+                <div id="recent-remotes-list"></div>
+            </section>
+
+            <!-- ==================== TAB 4: TERMINAL & SETTINGS ==================== -->
+            <section class="tab-page" id="page-terminal">
+                <div class="card">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+                        <div style="font-weight:800;font-size:0.88rem;">&gt;_ Interaktives Live-Terminal (Linux / PVE / Synology)</div>
+                        <span class="tag" id="term-status-badge">Getrennt</span>
+                    </div>
+                    <div style="display:flex;gap:7px;margin-bottom:9px;">
+                        <select id="term-host-select" class="inp"></select>
+                        <button type="button" class="act-btn primary" id="btn-term-connect" onclick="toggleTerminalConnection()">▶ Start</button>
+                    </div>
+                    <div class="term-box">
+                        <pre class="term-screen" id="term-output">Wähle oben einen Online-Linux-, Proxmox- oder Synology-Host und tippe auf "▶ Start".</pre>
+                        <div class="term-keybar">
+                            <button type="button" class="tkey" onclick="sendTermRaw('\x1b')">ESC</button>
+                            <button type="button" class="tkey" onclick="sendTermRaw('\t')">TAB</button>
+                            <button type="button" class="tkey" onclick="sendTermRaw('\x03')">CTRL+C</button>
+                            <button type="button" class="tkey" onclick="sendTermRaw('\x04')">CTRL+D</button>
+                            <button type="button" class="tkey" onclick="sendTermRaw('\x0c')">CLEAR</button>
+                            <button type="button" class="tkey" onclick="sendTermRaw('\x1b[A')">↑</button>
+                            <button type="button" class="tkey" onclick="sendTermRaw('\x1b[B')">↓</button>
+                            <button type="button" class="tkey" onclick="sendTermRaw('\x1b[D')">←</button>
+                            <button type="button" class="tkey" onclick="sendTermRaw('\x1b[C')">→</button>
+                            <button type="button" class="tkey" onclick="appendTermInput('/')">/</button>
+                            <button type="button" class="tkey" onclick="appendTermInput('-')">-</button>
+                            <button type="button" class="tkey" onclick="appendTermInput('|')">|</button>
+                            <button type="button" class="tkey" onclick="appendTermInput('sudo -i')">sudo -i</button>
+                        </div>
+                        <form class="term-input-row" onsubmit="submitTermLine(event)">
+                            <input type="text" id="term-cmd-input" class="inp" placeholder="Befehl eingeben..." autocomplete="off" autocapitalize="off" spellcheck="false">
+                            <button type="submit" class="act-btn success">↵ Senden</button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="section-hdr"><span>⚙️ App-Funktionen &amp; Sicherheit</span></div>
+
+                <div class="setting-row">
+                    <div>
+                        <div class="setting-title">🔔 24/7 Pikett-Modus (60s Hintergrund-Alarme)</div>
+                        <div class="setting-desc">Überwacht dauerhaft im Hintergrund Desktop-Hilfe-Anfragen, Zabbix-Ausfälle (ab Average) &amp; Quarantäne-Hosts via Read-Only-Token – bleibt auch bei abgelaufener Web-Session oder Authelia-Neustart aktiv.</div>
+                    </div>
+                    <button type="button" class="act-btn" id="btn-set-pikett" onclick="togglePikettMode()">Aus</button>
+                </div>
+
+                <div class="setting-row">
+                    <div>
+                        <div class="setting-title">🔒 Biometrie-Sperre (Fingerabdruck / Face)</div>
+                        <div class="setting-desc">Schützt die aktive Authelia-2FA Sitzung automatisch nach 45 Sekunden im Hintergrund sowie beim Kaltstart.</div>
+                    </div>
+                    <button type="button" class="act-btn" id="btn-set-bio" onclick="toggleBiometricSetting()">Aktiv</button>
+                </div>
+
+                <div class="setting-row">
+                    <div>
+                        <div class="setting-title">🛡️ Screenshot- &amp; Task-Vorschau-Schutz</div>
+                        <div class="setting-desc">Verhindert Bildschirmfotos und schwärzt die App-Vorschau im Android-Task-Switcher zum Schutz von Passwörtern &amp; Terminals (FLAG_SECURE).</div>
+                    </div>
+                    <button type="button" class="act-btn success" id="btn-set-scrsec" onclick="toggleScreenSecuritySetting()">🛡️ Aktiv</button>
+                </div>
+
+                <div class="setting-row">
+                    <div>
+                        <div class="setting-title">🌐 Vollständiges Web-Dashboard</div>
+                        <div class="setting-desc">Wechselt jederzeit in die komplette Desktop-/Browser-Oberfläche (result.html) inkl. Standort-Editor, Abhängigkeits-Matrix &amp; Karte.</div>
+                    </div>
+                    <button type="button" class="act-btn primary" onclick="openFullWebDashboard()">Öffnen</button>
+                </div>
+
+                <div class="setting-row">
+                    <div>
+                        <div class="setting-title" id="app-ver-title">📲 __APP_NAME__ v__VERSION_NAME__</div>
+                        <div class="setting-desc">Endpunkt: __BASE_URL__ • Geprüfte 2FA-Auslieferung</div>
+                    </div>
+                    <div style="display:flex;gap:6px;">
+                        <button type="button" class="act-btn" onclick="checkApkUpdate(true)">Update prüfen</button>
+                        <button type="button" class="act-btn danger" onclick="confirmLogout()">Abmelden</button>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <!-- Phone Bottom Navigation Bar -->
+    <nav class="bottom-nav">
+        <button type="button" class="nav-item active" data-tab="cockpit" onclick="switchTab('cockpit')">
+            <span class="nav-ico">🏠</span><span>Cockpit</span>
+            <span class="nav-badge" id="nav-badge-cockpit">0</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="hosts" onclick="switchTab('hosts')">
+            <span class="nav-ico">🖥️</span><span>Hosts</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="generator" onclick="switchTab('generator')">
+            <span class="nav-ico">⚙️</span><span>Generator</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="remote" onclick="switchTab('remote')">
+            <span class="nav-ico">🕹️</span><span>Remote</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="terminal" onclick="switchTab('terminal')">
+            <span class="nav-ico">&gt;_</span><span>Terminal</span>
+        </button>
+    </nav>
+</div>
+
+<!-- Phone Host Detail Bottom Sheet -->
+<div class="sheet-backdrop" id="host-sheet-backdrop" onclick="if(event.target===this)closeHostSheet()">
+    <div class="sheet-box" id="phone-host-detail"></div>
+</div>
+
+<!-- Proxmox VE & Corosync Cluster Cockpit Bottom Sheet -->
+<div class="sheet-backdrop" id="pve-sheet-backdrop" style="z-index:260;" onclick="if(event.target===this)closePveSheet()">
+    <div class="sheet-box" id="pve-sheet-detail" style="max-height:90vh;"></div>
+</div>
+
+<!-- Windows Hyper-V & Failover Cluster Cockpit Bottom Sheet -->
+<div class="sheet-backdrop" id="hv-sheet-backdrop" style="z-index:261;" onclick="if(event.target===this)closeHvSheet()">
+    <div class="sheet-box" id="hv-sheet-detail" style="max-height:90vh;"></div>
+</div>
+
+<div class="toast" id="app-toast"></div>
+
+<script>
+const APP_VERSION_CODE = __VERSION_CODE__;
+const APP_BASE_URL = "__BASE_URL__";
+
+let nativeInfo = {
+    appName: "__APP_NAME__",
+    shortName: "__SHORT_NAME__",
+    versionName: "__VERSION_NAME__",
+    versionCode: APP_VERSION_CODE,
+    pikettEnabled: false,
+    biometricEnabled: true,
+    biometricAvailable: true,
+    screenSecurityEnabled: true,
+    activeRemoteHost: "",
+    activeRemoteId: "",
+    recentRemotes: []
+};
+
+let allClients = [];
+let zabbixAlerts = [];
+let pendingApprovals = [];
+let activeJobs = [];
+let currentUser = "";
+let activeTab = "cockpit";
+let activeHostChip = "all";
+let selectedHostKey = "";
+let apkUpdateMeta = null;
+
+// Standort-Generator, Locations, GPO-Policies & Repo-Catalog State
+let locationsRules = [];
+let locationPolicies = [];
+let repoVersionMap = {};
+let allRepoPackageIds = [];
+let catalogLoaded = false;
+let catalogLoading = false;
+let rmmBootstrapToken = "";
+let activeGenSubTab = "actions";
+let selectedGenPackage = "";
+let genHostsPreviewOpen = false;
+
+// Terminal session state
+let termSessionId = "";
+let termToken = "";
+let termHost = "";
+let termPollTimer = null;
+
+function esc(s) {
+    return String(s == null ? "" : s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
+function haptic() {
+    try { if (window.RmmBridge && RmmBridge.hapticTick) RmmBridge.hapticTick(); } catch (e) {}
+}
+
+let toastTimer = null;
+function showToast(msg) {
+    const el = document.getElementById("app-toast");
+    if (!el) return;
+    el.textContent = msg;
+    el.style.display = "block";
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.style.display = "none"; }, 3200);
+}
+
+function syncNativeState() {
+    try {
+        if (window.RmmBridge && RmmBridge.getAppInfoJson) {
+            const parsed = JSON.parse(RmmBridge.getAppInfoJson());
+            if (parsed && parsed.appName) nativeInfo = parsed;
+        }
+    } catch (e) {}
+
+    const pikBtn = document.getElementById("btn-top-pikett");
+    const pikSetBtn = document.getElementById("btn-set-pikett");
+    if (nativeInfo.pikettEnabled) {
+        pikBtn.classList.add("active-pikett");
+        document.getElementById("lbl-top-pikett").textContent = "Pikett AN";
+        pikSetBtn.textContent = "🔔 Aktiv";
+        pikSetBtn.className = "act-btn success";
+    } else {
+        pikBtn.classList.remove("active-pikett");
+        document.getElementById("lbl-top-pikett").textContent = "Pikett";
+        pikSetBtn.textContent = "Aktivieren";
+        pikSetBtn.className = "act-btn";
+    }
+
+    const bioBtn = document.getElementById("btn-set-bio");
+    if (!nativeInfo.biometricAvailable) {
+        bioBtn.textContent = "Nicht eingerichtet";
+        bioBtn.className = "act-btn";
+    } else if (nativeInfo.biometricEnabled) {
+        bioBtn.textContent = "🔒 Aktiv";
+        bioBtn.className = "act-btn success";
+    } else {
+        bioBtn.textContent = "Aus";
+        bioBtn.className = "act-btn";
+    }
+
+    const scrBtn = document.getElementById("btn-set-scrsec");
+    if (scrBtn) {
+        if (nativeInfo.screenSecurityEnabled !== false) {
+            scrBtn.textContent = "🛡️ Aktiv";
+            scrBtn.className = "act-btn success";
+        } else {
+            scrBtn.textContent = "📸 Erlaubt";
+            scrBtn.className = "act-btn warn";
+        }
+    }
+
+    renderRemoteTab();
+}
+
+window.onNativeStateChanged = function() {
+    syncNativeState();
+};
+
+window.onNativeDeepLink = function(tab, focusHost) {
+    if (tab) switchTab(tab);
+    if (focusHost) {
+        const clean = String(focusHost).trim().toUpperCase();
+        const found = allClients.find(c => String(c.host || "").toUpperCase() === clean);
+        if (found) {
+            switchTab("hosts");
+            openHostDetail(found.host);
+        }
+    }
+};
+
+window.handleAndroidBack = function() {
+    const sheet = document.getElementById("host-sheet-backdrop");
+    if (sheet && sheet.classList.contains("open")) {
+        closeHostSheet();
+        return true;
+    }
+    if (activeTab !== "cockpit") {
+        switchTab("cockpit");
+        return true;
+    }
+    return false;
+};
+
+function cleanRustDeskId(raw) {
+    const s = String(raw == null ? "" : raw).trim().replace(/\s+/g, " ");
+    const digits = s.replace(/ /g, "");
+    return (/^[0-9]{6,15}$/.test(digits)) ? s : "";
+}
+
+// Zentrale Event-Delegation fuer alle dynamisch gerenderten Karten & Buttons (100% Schutz vor Inline-onclick-XSS!)
+document.addEventListener("click", function(ev) {
+    const el = ev.target.closest("[data-act]");
+    if (!el) return;
+    const act = el.getAttribute("data-act");
+    const host = el.getAttribute("data-host") || "";
+    const rd = cleanRustDeskId(el.getAttribute("data-rd") || "");
+    if (el.hasAttribute("data-stop")) {
+        ev.stopPropagation();
+    }
+    switch (act) {
+        case "open-host":
+            openHostDetail(host);
+            break;
+        case "close-sheet":
+            closeHostSheet();
+            break;
+        case "emb-remote":
+            startEmbeddedRemote(host, rd);
+            break;
+        case "nat-remote":
+            startNativeRemote(host, rd);
+            break;
+        case "restore-remote":
+            if (window.RmmBridge && RmmBridge.restoreActiveRustDesk) RmmBridge.restoreActiveRustDesk();
+            break;
+        case "disc-remote":
+            if (window.RmmBridge && RmmBridge.disconnectActiveRustDesk) RmmBridge.disconnectActiveRustDesk();
+            break;
+        case "open-term":
+            openTerminalForHost(host);
+            break;
+        case "resolve-help":
+            resolveHelpRequest(host);
+            break;
+        case "ack-zbx":
+            ackZabbixAlert(el.getAttribute("data-key") || "", false);
+            break;
+        case "quar-op":
+            handleQuarantine(el.getAttribute("data-op") || "", host);
+            break;
+        case "queue-job":
+            queueJob(host, el.getAttribute("data-pkg") || "", el.getAttribute("data-jact") || "install", el.getAttribute("data-toast") || "");
+            break;
+        case "confirm-job":
+            confirmHostAction(host, el.getAttribute("data-pkg") || "", el.getAttribute("data-jact") || "install", el.getAttribute("data-question") || "");
+            break;
+        case "custom-pkg":
+            queueCustomPkg(host, el.getAttribute("data-jact") || "install");
+            break;
+        case "pick-gen-pkg":
+            selectMobileGenPkg(el.getAttribute("data-pkg") || "");
+            break;
+        case "site-card-act":
+            runSiteCardAction(el.getAttribute("data-skey") || "", el.getAttribute("data-sname") || "", el.getAttribute("data-sact") || "");
+            break;
+        case "gpo-enforce-one":
+            enforceSelectedSitePolicies(el.getAttribute("data-pkg") || "");
+            break;
+        case "gpo-del-one":
+            deleteSiteDependencyPolicy(el.getAttribute("data-skey") || "", el.getAttribute("data-pkg") || "");
+            break;
+        case "open-pve":
+            openPveSheet(host, el.getAttribute("data-ptab") || "");
+            break;
+        case "close-pve":
+            closePveSheet();
+            break;
+        case "pve-tab":
+            switchPveSheetTab(el.getAttribute("data-ptab") || "vms");
+            break;
+        case "pve-evac":
+            runMobilePveEvacuate(host);
+            break;
+        case "pve-maint-reboot":
+            runMobilePveMaintReboot(host);
+            break;
+        case "pve-guest-mig":
+            runMobilePveGuestMigrate(host, el.getAttribute("data-vmid") || "", el.getAttribute("data-gname") || "", el.getAttribute("data-gstatus") || "", el.getAttribute("data-gtype") || "");
+            break;
+        case "open-hv":
+            openHvSheet(host, el.getAttribute("data-htab") || "");
+            break;
+        case "close-hv":
+            closeHvSheet();
+            break;
+        case "hv-tab":
+            switchHvSheetTab(el.getAttribute("data-htab") || "vms");
+            break;
+        case "hv-maint-reboot":
+            runMobileHvMaintReboot(host);
+            break;
+    }
+});
+
+function parseRmmTimestamp(tsStr) {
+    if (!tsStr) return 0;
+    const s = String(tsStr).trim();
+    const m = s.match(/^(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})(?::(\d{2}))?/);
+    if (m) {
+        return new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +(m[6] || 0)).getTime();
+    }
+    const t = Date.parse(s);
+    return isNaN(t) ? 0 : t;
+}
+
+function isHostOnline(c) {
+    const t = parseRmmTimestamp(c.timestamp);
+    if (!t) return false;
+    const diffMin = (Date.now() - t) / 60000;
+    return diffMin >= -10 && diffMin <= 6.5;
+}
+
+function getHostKind(c) {
+    const si = (c && typeof c.sysinfo === "object" && c.sysinfo) ? c.sysinfo : {};
+    const lk = String(si.linuxKind || "").toLowerCase();
+    const osFam = String(si.osFamily || "").toLowerCase();
+    const os = String(si.os || "").toLowerCase();
+    if (lk === "synology" || os.indexOf("synology") >= 0 || os.indexOf("dsm ") >= 0 || /^dsm\b/.test(os)) return "synology";
+    if (si.isLinux === true || osFam === "linux" || lk || os.indexOf("linux") >= 0 || os.indexOf("ubuntu") >= 0 || os.indexOf("debian") >= 0 || os.indexOf("proxmox") >= 0 || /\bpve\b/.test(os)) return "linux";
+    return "windows";
+}
+
+function parseTruthyRmmFlag(val) {
+    if (val === true || val === 1) return true;
+    if (val == null || val === false || val === 0) return false;
+    const s = String(val).trim().toLowerCase();
+    return s === "ja" || s === "true" || s === "yes" || s === "1";
+}
+
+function extractKbToken(rawVal) {
+    if (!rawVal) return "";
+    const m = String(rawVal).match(/KB(\d{5,9})/i);
+    return m ? ("KB" + m[1]) : "";
+}
+
+function parseClientPendingState(c) {
+    if (!c || c.pendingUpdates == null) {
+        const siOnly = (c && typeof c.sysinfo === "object" && c.sysinfo) ? c.sysinfo : {};
+        return {
+            rebootRequired: parseTruthyRmmFlag(siOnly.rebootRequired) || parseTruthyRmmFlag(siOnly.pendingReboot),
+            list: []
+        };
+    }
+    let parsed = c.pendingUpdates;
+    if (typeof parsed === "string") {
+        try { parsed = JSON.parse(parsed); } catch (e) { parsed = null; }
+    }
+    // Raw array format (legacy)
+    if (Array.isArray(parsed)) {
+        if (parsed.length > 0 && parsed[0] && typeof parsed[0] === "object" && ("rebootRequired" in parsed[0] || "pendingUpdates" in parsed[0])) {
+            parsed = parsed[0];
+        } else {
+            return { rebootRequired: false, list: parsed };
+        }
+    }
+    if (!parsed || typeof parsed !== "object") {
+        return { rebootRequired: false, list: [] };
+    }
+
+    const si = (typeof c.sysinfo === "object" && c.sysinfo) ? c.sysinfo : {};
+    const rebootReq = parseTruthyRmmFlag(parsed.rebootRequired)
+        || parseTruthyRmmFlag(si.rebootRequired)
+        || parseTruthyRmmFlag(si.pendingReboot);
+
+    const installedKbs = new Set();
+    if (si.lastUpdate) {
+        const ms = String(si.lastUpdate).match(/KB\d{5,9}/gi);
+        if (ms) ms.forEach(k => installedKbs.add(k.toUpperCase()));
+    }
+    if (Array.isArray(c.windowsUpdates)) {
+        c.windowsUpdates.forEach(u => {
+            const kb = u ? extractKbToken(u.id || u.KbId || "") : "";
+            if (kb) installedKbs.add(kb.toUpperCase());
+        });
+    }
+
+    let clearLegacyStaleList = false;
+    const hasFreshScanStamp = !!(parsed.scannedAt && String(parsed.scannedAt).trim());
+    if (!hasFreshScanStamp && Array.isArray(c.actionHistory)) {
+        for (let i = 0; i < c.actionHistory.length; i++) {
+            const line = String(c.actionHistory[i] || "");
+            if (/Suche nach (?:Windows|Linux APT)-Updates.*erfolgreich|winupdate_search\s+installiert\s+erfolgreich/i.test(line)) {
+                clearLegacyStaleList = false;
+                break;
+            }
+            if (/(?:Windows|Linux APT)-Updates wurden erfolgreich installiert|winupdate_install\s+installiert\s+erfolgreich/i.test(line)) {
+                clearLegacyStaleList = true;
+                break;
+            }
+        }
+    }
+
+    const rawArr = Array.isArray(parsed.pendingUpdates)
+        ? parsed.pendingUpdates
+        : (Array.isArray(parsed.updates) ? parsed.updates : []);
+
+    const filtered = clearLegacyStaleList ? [] : rawArr.filter(item => {
+        if (!item) return false;
+        const kbId = extractKbToken(item.id || "") || extractKbToken(item.title || "") || extractKbToken(item.version || "");
+        if (kbId && installedKbs.has(kbId.toUpperCase())) return false;
+        return true;
+    });
+
+    return { rebootRequired: rebootReq, list: filtered };
+}
+
+function getPendingUpdatesCount(c) {
+    return parseClientPendingState(c).list.length;
+}
+
+function isRebootRequired(c) {
+    return parseClientPendingState(c).rebootRequired;
+}
+
+function fmtMetricPct(label, rawVal) {
+    if (rawVal == null || rawVal === "" || rawVal === "-") return "";
+    const s = String(rawVal).trim();
+    if (!s || s === "-") return "";
+    return label + " " + (s.endsWith("%") ? s : (s + "%"));
+}
+
+function hasActiveHelpRequest(c) {
+    const hist = Array.isArray(c.actionHistory) ? c.actionHistory : [];
+    let idxRes = -1, idxReq = -1, reqText = "";
+    for (let i = 0; i < hist.length; i++) {
+        const line = String(hist[i] || "");
+        const u = line.toUpperCase();
+        if (idxRes < 0 && (u.indexOf("HILFE-ERLEDIGT") >= 0 || u.indexOf("REMOTE-HILFE-ANFRAGE ABGESCHLOSSEN") >= 0)) idxRes = i;
+        if (idxReq < 0 && u.indexOf("HILFE-ANFRAGE") >= 0) { idxReq = i; reqText = line; }
+    }
+    if (idxReq >= 0 && (idxRes < 0 || idxReq < idxRes)) return reqText;
+    return "";
+}
+
+let _reauthVerifyInFlight = false;
+
+async function verifyAndReauthenticateOn401() {
+    if (_reauthVerifyInFlight) return;
+    _reauthVerifyInFlight = true;
+    try {
+        await new Promise(r => setTimeout(r, 650));
+        const chk = await fetch("/jobs.aspx?whoami=1&_t=" + Date.now(), {
+            credentials: "same-origin",
+            cache: "no-store",
+            headers: { "Accept": "application/json" }
+        });
+        if (chk.ok) {
+            const j = await chk.json().catch(() => null);
+            if (j && j.authenticated === true) {
+                return; // Nur flüchtiger Teil-Fehler – Sitzung ist weiterhin gültig!
+            }
+        }
+        showToast("🔑 Authelia-Sitzung abgelaufen – öffne Anmeldung (Pikett bleibt aktiv)...");
+        setTimeout(() => {
+            if (window.RmmBridge && RmmBridge.reauthenticateAuthelia) {
+                RmmBridge.reauthenticateAuthelia();
+            } else {
+                window.location.href = "/result.html";
+            }
+        }, 700);
+    } catch (e) {
+        // Bei reinem Verbindungsabbruch (Funkloch / WLAN-Wechsel) NICHT abmelden!
+    } finally {
+        setTimeout(() => { _reauthVerifyInFlight = false; }, 4000);
+    }
+}
+
+async function apiJson(path, opts) {
+    const init = Object.assign({
+        credentials: "same-origin",
+        headers: { "Accept": "application/json" }
+    }, opts || {});
+    if (init.body && typeof init.body === "object" && !(init.body instanceof FormData)) {
+        init.headers = Object.assign({ "Content-Type": "application/json" }, init.headers);
+        init.body = JSON.stringify(init.body);
+    }
+    const res = await fetch(path, init);
+    if (res.status === 401) {
+        verifyAndReauthenticateOn401();
+        throw new Error("Unauthorized");
+    }
+    const text = await res.text();
+    try { return JSON.parse(text); } catch (e) { return null; }
+}
+
+async function refreshAllData(manual) {
+    if (manual) haptic();
+    try {
+        const [who, live, zbx, sec, jobs, locApi] = await Promise.all([
+            apiJson("/jobs.aspx?whoami=1").catch(() => null),
+            apiJson("/register.aspx?live=1").catch(() => null),
+            apiJson("/register.aspx?zabbix_live=1").catch(() => null),
+            apiJson("/register.aspx?security_status=1").catch(() => null),
+            apiJson("/jobs.aspx").catch(() => null),
+            apiJson("/register.aspx?locations_api=1").catch(() => null)
+        ]);
+
+        if (who && who.authenticated) {
+            currentUser = who.displayName || who.username || "";
+        }
+        if (Array.isArray(live)) {
+            allClients = live;
+        } else if (live && Array.isArray(live.clients)) {
+            allClients = live.clients;
+        }
+        if (zbx && Array.isArray(zbx.alerts)) {
+            zabbixAlerts = zbx.alerts;
+        }
+        if (sec) {
+            if (Array.isArray(sec.pendingApprovals)) pendingApprovals = sec.pendingApprovals;
+            if (sec.bootstrapToken) rmmBootstrapToken = String(sec.bootstrapToken).replace(/[^a-fA-F0-9]/g, "");
+        }
+        if (Array.isArray(jobs)) {
+            activeJobs = jobs;
+        }
+        if (locApi && locApi.status === "ok") {
+            if (Array.isArray(locApi.locations)) locationsRules = locApi.locations;
+            if (Array.isArray(locApi.locationPolicies)) locationPolicies = locApi.locationPolicies;
+            if (locApi.repoDeltaVersions && typeof locApi.repoDeltaVersions === "object") {
+                Object.keys(locApi.repoDeltaVersions).forEach(k => {
+                    const idLow = String(k || "").trim().toLowerCase();
+                    if (idLow) repoVersionMap[idLow] = String(locApi.repoDeltaVersions[k] || "");
+                });
+                rebuildKnownRepoPackageList();
+            }
+        }
+
+        populateSiteDropdown();
+        populateGeneratorSitesDropdown();
+        populateTerminalHosts();
+        renderCockpit();
+        renderHostsList();
+        renderGeneratorAll();
+        renderRemoteTab();
+        if (selectedHostKey) {
+            refreshOpenHostInspector();
+        }
+        refreshOpenPveSheet();
+        refreshOpenHvSheet();
+        if (manual) showToast("Flotten-Status aktualisiert");
+    } catch (e) {
+        if (manual) showToast("Verbindungsfehler beim Synchronisieren");
+    }
+}
+
+function populateSiteDropdown() {
+    const sel = document.getElementById("site-filter");
+    const prev = sel.value;
+    const sites = new Map();
+    allClients.forEach(c => {
+        const loc = String(c.location || "").trim();
+        if (loc) sites.set(loc, (sites.get(loc) || 0) + 1);
+    });
+    const sorted = Array.from(sites.entries()).sort((a, b) => a[0].localeCompare(b[0], "de"));
+    let html = '<option value="">📍 Alle Standorte (' + sorted.length + ')</option>';
+    sorted.forEach(([loc, cnt]) => {
+        html += '<option value="' + esc(loc) + '">' + esc(loc) + ' (' + cnt + ')</option>';
+    });
+    sel.innerHTML = html;
+    if (prev && sites.has(prev)) sel.value = prev;
+}
+
+function renderCockpit() {
+    let onlineCnt = 0, winCnt = 0, linCnt = 0, synoCnt = 0, updHosts = 0, rebHosts = 0;
+    const siteSet = new Set();
+    const helpHosts = [];
+
+    allClients.forEach(c => {
+        const on = isHostOnline(c);
+        if (on) onlineCnt++;
+        const kind = getHostKind(c);
+        if (kind === "synology") synoCnt++;
+        else if (kind === "linux") linCnt++;
+        else winCnt++;
+        if (c.location) siteSet.add(c.location);
+
+        const pCnt = getPendingUpdatesCount(c);
+        const reb = isRebootRequired(c);
+        if (pCnt > 0 || reb) updHosts++;
+        if (reb) rebHosts++;
+
+        const helpLine = hasActiveHelpRequest(c);
+        if (helpLine) helpHosts.push({ client: c, line: helpLine });
+    });
+
+    document.getElementById("top-online-summary").textContent =
+        onlineCnt + " / " + allClients.length + " Online • " + siteSet.size + " Standorte";
+    document.getElementById("kpi-online").textContent = onlineCnt;
+    document.getElementById("kpi-total-sub").textContent = "von " + allClients.length + " verwalteten Systemen";
+    document.getElementById("kpi-updates").textContent = updHosts;
+    document.getElementById("kpi-reboot-sub").textContent = rebHosts + " Neustart(s) erforderlich";
+    document.getElementById("kpi-os-mix").textContent = "🪟" + winCnt + "  🐧" + linCnt + "  🗄️" + synoCnt;
+    document.getElementById("kpi-sites-sub").textContent = siteSet.size + " Standorte aktiv";
+    document.getElementById("kpi-jobs").textContent = activeJobs.length;
+    document.getElementById("kpi-user-sub").textContent = currentUser ? ("👤 " + currentUser) : "Authelia 2FA aktiv";
+
+    // Alert badge count
+    const totalAlerts = helpHosts.length + zabbixAlerts.length + pendingApprovals.length;
+    const navB = document.getElementById("nav-badge-cockpit");
+    const railB = document.getElementById("rail-badge-cockpit");
+    if (totalAlerts > 0) {
+        navB.style.display = "inline-flex";
+        navB.textContent = totalAlerts;
+        railB.style.display = "inline-block";
+        railB.textContent = totalAlerts;
+    } else {
+        navB.style.display = "none";
+        railB.style.display = "none";
+    }
+    document.getElementById("rail-badge-hosts").textContent = onlineCnt + "/" + allClients.length;
+
+    // 1. Help Requests
+    document.getElementById("cnt-help-hdr").textContent = helpHosts.length + " offen";
+    const helpBox = document.getElementById("list-help-requests");
+    if (helpHosts.length === 0) {
+        helpBox.innerHTML = '<div class="empty-box">✅ Keine offenen Desktop-Hilfe-Anfragen.</div>';
+    } else {
+        helpBox.innerHTML = helpHosts.map(({ client, line }) => {
+            const h = esc(client.host);
+            const rd = esc(cleanRustDeskId(client.rustdeskId));
+            return '<div class="card alert-help">'
+                + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">'
+                + '<div style="font-weight:800;font-size:0.9rem;">🆘 ' + h + ' <span class="tag">' + esc(client.location || "Standort") + '</span></div>'
+                + '<span class="tag err">Support wartet</span></div>'
+                + '<div style="font-size:0.75rem;color:#fecdd3;margin-top:6px;">' + esc(line) + '</div>'
+                + '<div class="btn-row">'
+                + '<button type="button" class="act-btn primary" data-act="emb-remote" data-host="' + h + '" data-rd="' + rd + '">🖥️ In-App RustDesk</button>'
+                + '<button type="button" class="act-btn success" data-act="resolve-help" data-host="' + h + '">✔ Als erledigt markieren</button>'
+                + '</div></div>';
+        }).join("");
+    }
+
+    // 2. Zabbix Alerts
+    const ackAllBtn = document.getElementById("btn-zbx-ack-all");
+    ackAllBtn.style.display = zabbixAlerts.length > 1 ? "inline-block" : "none";
+    const zbxBox = document.getElementById("list-zabbix-alerts");
+    if (zabbixAlerts.length === 0) {
+        zbxBox.innerHTML = '<div class="empty-box">✅ Keine aktiven Zabbix-Infrastruktur-Alarme.</div>';
+    } else {
+        zbxBox.innerHTML = zabbixAlerts.map(a => {
+            const sev = Number(a.severity || 3);
+            const sevTag = sev >= 4 ? "err" : "warn";
+            return '<div class="card alert-zbx">'
+                + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">'
+                + '<div style="font-weight:800;font-size:0.86rem;">🚨 ' + esc(a.hostName || "System") + '</div>'
+                + '<span class="tag ' + sevTag + '">' + esc(a.severityLabel || "Average") + '</span></div>'
+                + '<div style="font-size:0.77rem;margin-top:5px;">' + esc(a.triggerName || "") + '</div>'
+                + '<div style="font-size:0.7rem;color:var(--muted);margin-top:4px;">📍 ' + esc(a.location || "-") + ' • 🕒 ' + esc(a.eventTime || a.updatedAt || "") + '</div>'
+                + '<div class="btn-row">'
+                + '<button type="button" class="act-btn warn" data-act="ack-zbx" data-key="' + esc(a.alertKey || "") + '">✔ Alarm quittieren</button>'
+                + '</div></div>';
+        }).join("");
+    }
+
+    // 3. Quarantine Approvals
+    document.getElementById("cnt-quar-hdr").textContent = pendingApprovals.length + " neu";
+    const quarBox = document.getElementById("list-quarantine");
+    if (pendingApprovals.length === 0) {
+        quarBox.innerHTML = '<div class="empty-box">🛡️ Keine unbekannten Neugeräte in der Onboarding-Quarantäne.</div>';
+    } else {
+        quarBox.innerHTML = pendingApprovals.map(p => {
+            const h = esc(p.host || "");
+            return '<div class="card alert-quar">'
+                + '<div style="display:flex;justify-content:space-between;align-items:center;">'
+                + '<div style="font-weight:800;font-size:0.88rem;">🛡️ ' + h + '</div>'
+                + '<span class="tag">' + esc(p.ip || "-") + '</span></div>'
+                + '<div style="font-size:0.73rem;color:var(--muted);margin-top:4px;">' + esc(p.os || "Unbekanntes OS") + ' • ' + esc(p.location || "Kein Standort") + '</div>'
+                + '<div class="btn-row">'
+                + '<button type="button" class="act-btn success" data-act="quar-op" data-op="approve_host" data-host="' + h + '">✅ Freigeben</button>'
+                + '<button type="button" class="act-btn danger" data-act="quar-op" data-op="reject_host" data-host="' + h + '">🚫 Sperren (Blacklist)</button>'
+                + '</div></div>';
+        }).join("");
+    }
+
+    // 4. Active Jobs
+    document.getElementById("cnt-jobs-hdr").textContent = activeJobs.length + " aktiv";
+    const jobsBox = document.getElementById("list-active-jobs");
+    if (activeJobs.length === 0) {
+        jobsBox.innerHTML = '<div class="empty-box">Keine pendenten oder laufenden Paket-/Update-Jobs.</div>';
+    } else {
+        jobsBox.innerHTML = activeJobs.slice(0, 25).map(j => {
+            const st = String(j.status || "").toLowerCase();
+            const badge = st === "in_progress"
+                ? '<span class="tag win">⚡ Läuft</span>'
+                : '<span class="tag warn">⏳ Warteschlange</span>';
+            return '<div class="card" data-act="open-host" data-host="' + esc(j.host || "") + '">'
+                + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">'
+                + '<div style="font-weight:800;font-size:0.84rem;">' + esc(j.host || "") + ' • ' + esc(j.packageId || "") + '</div>'
+                + badge + '</div>'
+                + '<div style="font-size:0.71rem;color:var(--muted);margin-top:4px;">Aktion: ' + esc(j.action || "install") + ' • Von: ' + esc(j.triggeredBy || "System") + ' • ' + esc(j.createdAt || "") + '</div>'
+                + (j.outputLog ? ('<pre style="margin:7px 0 0 0;padding:7px;background:#020617;border-radius:8px;font-size:0.68rem;color:#93c5fd;white-space:pre-wrap;max-height:90px;overflow:auto;">' + esc(String(j.outputLog).slice(-350)) + '</pre>') : '')
+                + '</div>';
+        }).join("");
+    }
+}
+
+function selectHostChip(chip) {
+    haptic();
+    activeHostChip = chip;
+    document.querySelectorAll("#host-chips .chip").forEach(b => {
+        b.classList.toggle("active", b.getAttribute("data-chip") === chip);
+    });
+    renderHostsList();
+}
+
+function setHostChipAndGo(chip) {
+    switchTab("hosts");
+    selectHostChip(chip);
+}
+
+function renderHostsList() {
+    const q = (document.getElementById("host-search").value || "").trim().toLowerCase();
+    const siteFilter = document.getElementById("site-filter").value || "";
+
+    const filtered = allClients.filter(c => {
+        if (siteFilter && String(c.location || "") !== siteFilter) return false;
+        const on = isHostOnline(c);
+        const kind = getHostKind(c);
+        const pCnt = getPendingUpdatesCount(c);
+        const reb = isRebootRequired(c);
+        const cveCrit = (c.cve && (Number(c.cve.kevCount || 0) > 0 || Number(c.cve.criticalCount || 0) > 0));
+
+        if (activeHostChip === "online" && !on) return false;
+        if (activeHostChip === "windows" && kind !== "windows") return false;
+        if (activeHostChip === "hyperv" && !isHyperVHost(c)) return false;
+        if (activeHostChip === "pve" && getLinuxSubKind(c) !== "pve") return false;
+        if (activeHostChip === "linux" && kind !== "linux") return false;
+        if (activeHostChip === "synology" && kind !== "synology") return false;
+        if (activeHostChip === "updates" && pCnt === 0 && !reb) return false;
+        if (activeHostChip === "cve" && !cveCrit) return false;
+
+        if (!q) return true;
+        const si = c.sysinfo || {};
+        const hay = [c.host, c.location, c.ip, c.note, si.user, si.loggedInUser, si.os, si.hwVendor, si.hwModel, si.model].join(" ").toLowerCase();
+        return hay.indexOf(q) >= 0;
+    });
+
+    filtered.sort((a, b) => {
+        const oa = isHostOnline(a) ? 1 : 0;
+        const ob = isHostOnline(b) ? 1 : 0;
+        if (oa !== ob) return ob - oa;
+        return String(a.host || "").localeCompare(String(b.host || ""), "de");
+    });
+
+    const box = document.getElementById("hosts-list-container");
+    if (filtered.length === 0) {
+        box.innerHTML = '<div class="empty-box">Keine Systeme für den gewählten Filter gefunden.</div>';
+        return;
+    }
+
+    box.innerHTML = filtered.slice(0, 220).map(c => {
+        const h = String(c.host || "");
+        const hEsc = esc(h);
+        const on = isHostOnline(c);
+        const kind = getHostKind(c);
+        const si = c.sysinfo || {};
+        const pCnt = getPendingUpdatesCount(c);
+        const reb = isRebootRequired(c);
+        const rdId = cleanRustDeskId(c.rustdeskId);
+        const isSel = selectedHostKey && selectedHostKey.toUpperCase() === h.toUpperCase();
+
+        const subKind = getLinuxSubKind(c);
+        const isPve = (subKind === "pve");
+        const isHv = isHyperVHost(c);
+
+        let osTag = '<span class="tag win">🪟 Win</span>';
+        if (kind === "synology") osTag = '<span class="tag syno">🗄️ ' + esc(si.dsmVersion || "DSM NAS") + '</span>';
+        else if (isPve) osTag = '<span class="tag" style="background:rgba(234,88,12,0.22);color:#fdba74;border:1px solid rgba(249,115,22,0.48);">🟧 ' + esc((si.os || "Proxmox VE").slice(0, 16)) + '</span>';
+        else if (kind === "linux") osTag = '<span class="tag lin">🐧 ' + esc((si.os || "Linux").slice(0, 16)) + '</span>';
+        else if (isHv) osTag = '<span class="tag" style="background:rgba(37,99,235,0.24);color:#93c5fd;border:1px solid rgba(59,130,246,0.55);">🟦 ' + esc(String(si.os || "Hyper-V").replace("Microsoft Windows ", "").slice(0, 16)) + '</span>';
+        else if (si.os) osTag = '<span class="tag win">🪟 ' + esc(String(si.os).replace("Microsoft Windows ", "").slice(0, 16)) + '</span>';
+
+        let warnTags = "";
+        if (isPve && (si.pveStorageHealthy === false || si.pveBackupHealthy === false || (si.pveCluster && si.pveCluster.quorate === false))) {
+            warnTags += ' <span class="tag err">⚠️ PVE-Warn</span>';
+        }
+        if (isHv && si.hvStorageHealthy === false) {
+            warnTags += ' <span class="tag err">⚠️ HV-Vol</span>';
+        }
+        if (reb) warnTags += ' <span class="tag err">🔄 Reboot</span>';
+        if (pCnt > 0) warnTags += ' <span class="tag warn">📦 ' + pCnt + ' Upd</span>';
+
+        const cpu = fmtMetricPct("CPU", si.cpu);
+        const ram = fmtMetricPct("RAM", si.ramPct != null ? si.ramPct : si.ram);
+        const dsk = fmtMetricPct("Disk", si.diskPct != null ? si.diskPct : si.disk);
+        const userDisplay = String(si.user || si.loggedInUser || "").trim();
+
+        let quickBtn = "";
+        if (isPve) {
+            quickBtn += '<button type="button" class="mini-btn" style="border-color:rgba(249,115,22,0.58);color:#fdba74;background:rgba(234,88,12,0.18);" data-act="open-pve" data-stop="1" data-host="' + hEsc + '">🟧 PVE</button> ';
+        }
+        if (isHv) {
+            quickBtn += '<button type="button" class="mini-btn" style="border-color:rgba(59,130,246,0.62);color:#93c5fd;background:rgba(37,99,235,0.22);" data-act="open-hv" data-stop="1" data-host="' + hEsc + '">🟦 Hyper-V</button> ';
+        }
+        if (kind === "synology" || kind === "linux") {
+            quickBtn += '<button type="button" class="mini-btn" data-act="open-term" data-stop="1" data-host="' + hEsc + '">&gt;_ Shell</button>';
+        }
+        if (rdId) {
+            quickBtn += ' <button type="button" class="mini-btn" data-act="emb-remote" data-stop="1" data-host="' + hEsc + '" data-rd="' + esc(rdId) + '">🖥️ Remote</button>';
+        }
+
+        return '<div class="host-card' + (isSel ? ' selected' : '') + '" data-act="open-host" data-host="' + hEsc + '">'
+            + '<div class="hc-top">'
+            + '<div class="hc-name-wrap"><span class="status-dot ' + (on ? 'on' : 'off') + '"></span><span class="hc-name">' + hEsc + '</span></div>'
+            + '<div>' + osTag + warnTags + '</div>'
+            + '</div>'
+            + '<div class="hc-meta">'
+            + '<span>📍 ' + esc(c.location || "Unbekannt") + '</span>'
+            + (userDisplay && userDisplay !== "-" ? ('<span>👤 ' + esc(userDisplay) + '</span>') : '')
+            + '<span>🌐 ' + esc(c.ip || "-") + '</span>'
+            + '</div>'
+            + '<div class="hc-quick">'
+            + '<div class="mini-metrics">' + esc([cpu, ram, dsk].filter(Boolean).join(" • ") || ("Stand: " + (c.timestamp || "-"))) + '</div>'
+            + '<div>' + quickBtn + '</div>'
+            + '</div></div>';
+    }).join("");
+}
+
+function buildHostInspectorHtml(c) {
+    const h = String(c.host || "");
+    const hEsc = esc(h);
+    const on = isHostOnline(c);
+    const kind = getHostKind(c);
+    const si = c.sysinfo || {};
+    const rdId = cleanRustDeskId(c.rustdeskId);
+    const hasRd = !!rdId;
+    const pendState = parseClientPendingState(c);
+    const pList = pendState.list;
+    const pCnt = pList.length;
+    const reb = pendState.rebootRequired;
+    const userDisplay = String(si.user || si.loggedInUser || "-").trim() || "-";
+    const hwLabel = [si.hwVendor, si.hwModel].filter(x => x && String(x).trim() !== "" && String(x).trim() !== "-").join(" ") || si.model || "-";
+    const loadLabel = si.raidSummary || ([fmtMetricPct("CPU", si.cpu), fmtMetricPct("RAM", si.ramPct != null ? si.ramPct : si.ram), fmtMetricPct("Disk", si.diskPct != null ? si.diskPct : si.disk)].filter(Boolean).join(" • ") || "-");
+
+    let actionsHtml = "";
+    if (hasRd) {
+        actionsHtml += '<button type="button" class="act-btn primary" data-act="emb-remote" data-host="' + hEsc + '" data-rd="' + esc(rdId) + '">🖥️ RustDesk In-App</button>';
+        actionsHtml += '<button type="button" class="act-btn" data-act="nat-remote" data-host="' + hEsc + '" data-rd="' + esc(rdId) + '">↗ RustDesk App</button>';
+    }
+    if (kind === "synology") {
+        actionsHtml += '<button type="button" class="act-btn primary" data-act="open-term" data-host="' + hEsc + '">&gt;_ NAS Terminal</button>';
+        actionsHtml += '<button type="button" class="act-btn" data-act="queue-job" data-host="' + hEsc + '" data-pkg="winupdate_search" data-jact="kbinstall" data-toast="DSM &amp; Paket-Prüfung eingereiht">🔍 Updates prüfen</button>';
+        actionsHtml += '<button type="button" class="act-btn syno" data-act="queue-job" data-host="' + hEsc + '" data-pkg="winupdate_install" data-jact="kbinstall" data-toast="Synology Pakete + Patch eingereiht">📦 Pakete + Patch</button>';
+        actionsHtml += '<button type="button" class="act-btn warn" data-act="confirm-job" data-host="' + hEsc + '" data-pkg="syno_dsm_upgrade" data-jact="kbinstall" data-question="DSM OS-Upgrade inkl. automatischem NAS-Neustart auf ' + hEsc + ' jetzt starten?">🛡️ DSM OS-Upgrade</button>';
+        actionsHtml += '<button type="button" class="act-btn" data-act="queue-job" data-host="' + hEsc + '" data-pkg="crmm-agent" data-jact="upgrade" data-toast="Synology-Agent-Update eingereiht">⚡ Agent-Update</button>';
+        actionsHtml += '<button type="button" class="act-btn danger" data-act="confirm-job" data-host="' + hEsc + '" data-pkg="winupdate_reboot" data-jact="kbinstall" data-question="Synology NAS ' + hEsc + ' wirklich neu starten (bzw. geladenen DSM-Patch anwenden)?">🔄 NAS-Neustart</button>';
+    } else if (kind === "linux") {
+        const isPveHost = getLinuxSubKind(c) === "pve";
+        if (isPveHost) {
+            actionsHtml += '<button type="button" class="act-btn" style="background:rgba(234,88,12,0.24);border-color:rgba(249,115,22,0.65);color:#fdba74;grid-column:span 2;" data-act="open-pve" data-host="' + hEsc + '">🟧 Proxmox VE &amp; Corosync-Cluster Cockpit öffnen</button>';
+        }
+        actionsHtml += '<button type="button" class="act-btn primary" data-act="open-term" data-host="' + hEsc + '">&gt;_ Live-Terminal</button>';
+        actionsHtml += '<button type="button" class="act-btn" data-act="queue-job" data-host="' + hEsc + '" data-pkg="winupdate_search" data-jact="kbinstall" data-toast="APT-Update-Suche eingereiht">🔍 APT suchen</button>';
+        actionsHtml += '<button type="button" class="act-btn success" data-act="queue-job" data-host="' + hEsc + '" data-pkg="winupdate_install" data-jact="kbinstall" data-toast="APT-Update-Installation eingereiht">📦 APT installieren</button>';
+        actionsHtml += '<button type="button" class="act-btn" data-act="queue-job" data-host="' + hEsc + '" data-pkg="crmm-agent" data-jact="upgrade" data-toast="Linux-Agent-Update eingereiht">⚡ Agent-Update</button>';
+        actionsHtml += '<button type="button" class="act-btn warn" data-act="queue-job" data-host="' + hEsc + '" data-pkg="cve_scan" data-jact="cvescan" data-toast="CVE-Scan eingereiht">🛡️ CVE-Scan</button>';
+        if (isPveHost && Array.isArray(si.pveVms)) {
+            const pClMob = si.pveCluster || {};
+            const haBlkMob = Boolean(pClMob.haRebootBlocked || (pClMob.isCluster && pClMob.quorumSafeForReboot === false && pClMob.hasActiveHa));
+            actionsHtml += '<button type="button" class="act-btn danger" data-act="pve-maint-reboot" data-host="' + hEsc + '">' + (haBlkMob ? '🛑 Wartungs-Reboot (HA)' : '🛡️ PVE Wartungs-Reboot') + '</button>';
+        } else {
+            actionsHtml += '<button type="button" class="act-btn danger" data-act="confirm-job" data-host="' + hEsc + '" data-pkg="winupdate_reboot" data-jact="kbinstall" data-question="' + (isPveHost ? ('⚠️ ACHTUNG PROXMOX HYPERVISOR ' + hEsc + ': Aktualisiere den Linux-Agent auf v1.2.1 für geordneten Gast-Shutdown! Wirklich JETZT sofort neu starten?') : ('Linux-System ' + hEsc + ' jetzt neu starten?')) + '">🔄 Neustart</button>';
+        }
+    } else {
+        const isHvHost = isHyperVHost(c);
+        if (isHvHost) {
+            actionsHtml += '<button type="button" class="act-btn" style="background:rgba(37,99,235,0.24);border-color:rgba(59,130,246,0.68);color:#93c5fd;grid-column:span 2;" data-act="open-hv" data-host="' + hEsc + '">🟦 Windows Hyper-V &amp; Failover-Cluster Cockpit öffnen</button>';
+        }
+        actionsHtml += '<button type="button" class="act-btn" data-act="queue-job" data-host="' + hEsc + '" data-pkg="winupdate_search" data-jact="kbinstall" data-toast="Windows-Update-Suche eingereiht">🔍 WU suchen</button>';
+        actionsHtml += '<button type="button" class="act-btn success" data-act="queue-job" data-host="' + hEsc + '" data-pkg="winupdate_install" data-jact="kbinstall" data-toast="Windows-Updates installieren eingereiht">📦 WU installieren</button>';
+        actionsHtml += '<button type="button" class="act-btn primary" data-act="queue-job" data-host="' + hEsc + '" data-pkg="all" data-jact="upgrade" data-toast="Upgrade All auf ' + hEsc + ' eingereiht">⬆️ Upgrade All</button>';
+        actionsHtml += '<button type="button" class="act-btn" data-act="queue-job" data-host="' + hEsc + '" data-pkg="crmm-agent" data-jact="upgrade" data-toast="Kiosk-Agent-Update eingereiht">⚡ Kiosk-Agent</button>';
+        actionsHtml += '<button type="button" class="act-btn warn" data-act="queue-job" data-host="' + hEsc + '" data-pkg="cve_scan" data-jact="cvescan" data-toast="CVE-Scan eingereiht">🛡️ CVE-Scan</button>';
+        if (isHvHost && Array.isArray(si.hvVms)) {
+            actionsHtml += '<button type="button" class="act-btn danger" data-act="hv-maint-reboot" data-host="' + hEsc + '">🛡️ Hyper-V Wartungs-Reboot</button>';
+        } else {
+            actionsHtml += '<button type="button" class="act-btn danger" data-act="confirm-job" data-host="' + hEsc + '" data-pkg="winupdate_reboot" data-jact="kbinstall" data-question="Windows-System ' + hEsc + ' jetzt kontrolliert neu starten?">🔄 Neustart</button>';
+        }
+    }
+
+    const hist = Array.isArray(c.actionHistory) ? c.actionHistory.slice(0, 14) : [];
+    const histHtml = hist.length
+        ? hist.map(line => '<div class="hist-row">' + esc(line) + '</div>').join("")
+        : '<div style="color:var(--muted);">Keine Einträge vorhanden.</div>';
+
+    const pkgPlaceholder = kind === "synology" ? "Synology SPK (z. B. HyperBackup)" : (kind === "linux" ? "APT-Paket (z. B. htop)" : "Choco-Paket (z. B. firefox, 7zip)");
+
+    return '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">'
+        + '<div>'
+        + '<div style="display:flex;align-items:center;gap:8px;"><span class="status-dot ' + (on ? 'on' : 'off') + '"></span><span style="font-size:1.1rem;font-weight:800;">' + hEsc + '</span></div>'
+        + '<div style="font-size:0.75rem;color:var(--muted);margin-top:3px;">📍 ' + esc(c.location || "-") + ' • Letzte Meldung: ' + esc(c.timestamp || "-") + '</div>'
+        + '</div>'
+        + '<button type="button" class="pill-btn" data-act="close-sheet">✕</button>'
+        + '</div>'
+        + '<div class="action-grid">' + actionsHtml + '</div>'
+        + '<div style="display:flex;gap:6px;margin:10px 0;">'
+        + '<input type="text" id="custom-pkg-' + hEsc + '" class="inp" placeholder="' + pkgPlaceholder + '" style="padding:8px 10px;font-size:0.78rem;">'
+        + '<button type="button" class="act-btn primary" data-act="custom-pkg" data-host="' + hEsc + '" data-jact="install">Install</button>'
+        + '<button type="button" class="act-btn" data-act="custom-pkg" data-host="' + hEsc + '" data-jact="upgrade">Upd</button>'
+        + '</div>'
+        + '<div class="spec-grid">'
+        + '<div class="spec-item"><div class="spec-k">Betriebssystem</div><div class="spec-v">' + esc(si.dsmVersion || si.os || "-") + '</div></div>'
+        + '<div class="spec-item"><div class="spec-k">WAN-IP</div><div class="spec-v">' + esc(c.ip || "-") + '</div></div>'
+        + '<div class="spec-item"><div class="spec-k">Auslastung / RAID</div><div class="spec-v">' + esc(loadLabel) + '</div></div>'
+        + '<div class="spec-item"><div class="spec-k">Updates / Agent</div><div class="spec-v">' + pCnt + ' offen' + (reb ? ' • Reboot!' : '') + (si.agentVersion ? (' • v' + esc(si.agentVersion)) : '') + '</div></div>'
+        + '<div class="spec-item"><div class="spec-k">Benutzer / Uptime</div><div class="spec-v">' + esc(userDisplay) + (si.uptime ? (' • ' + esc(si.uptime)) : '') + '</div></div>'
+        + '<div class="spec-item"><div class="spec-k">Modell / RustDesk</div><div class="spec-v">' + esc(hwLabel) + (hasRd ? (' • ID ' + esc(rdId)) : '') + '</div></div>'
+        + '</div>'
+        + (pList.length > 0 ? ('<div style="font-size:0.77rem;font-weight:800;margin:10px 0 6px 0;color:var(--warn);">📦 Pendente Updates (' + pList.length + ')</div><div class="hist-list" style="margin-bottom:8px;">' + pList.slice(0, 12).map(u => '<div class="hist-row"><strong>' + esc(u.id || "Update") + '</strong>' + (u.title || u.version ? (' – ' + esc(u.title || u.version)) : '') + '</div>').join("") + '</div>') : '')
+        + '<div style="font-size:0.77rem;font-weight:800;margin:10px 0 6px 0;">📜 Letzte Host-Ereignisse</div>'
+        + '<div class="hist-list">' + histHtml + '</div>';
+}
+
+function openHostDetail(hostName) {
+    haptic();
+    const clean = String(hostName || "").trim().toUpperCase();
+    const c = allClients.find(x => String(x.host || "").toUpperCase() === clean);
+    if (!c) return;
+    selectedHostKey = clean;
+    renderHostsList();
+    const html = buildHostInspectorHtml(c);
+
+    if (window.innerWidth >= 840 && activeTab === "hosts") {
+        document.getElementById("tablet-host-detail").innerHTML = html;
+    } else {
+        document.getElementById("phone-host-detail").innerHTML = html;
+        document.getElementById("host-sheet-backdrop").classList.add("open");
+    }
+}
+
+function refreshOpenHostInspector() {
+    const c = allClients.find(x => String(x.host || "").toUpperCase() === selectedHostKey);
+    if (!c) return;
+    const html = buildHostInspectorHtml(c);
+    if (window.innerWidth >= 840) {
+        document.getElementById("tablet-host-detail").innerHTML = html;
+    }
+    const sheet = document.getElementById("host-sheet-backdrop");
+    if (sheet.classList.contains("open")) {
+        document.getElementById("phone-host-detail").innerHTML = html;
+    }
+}
+
+function closeHostSheet() {
+    document.getElementById("host-sheet-backdrop").classList.remove("open");
+}
+
+let activePveSheetHost = "";
+let activePveSheetTab = "vms";
+
+function findMobileRmmHostByPveNode(nodeName, hintHost) {
+    const clean = String(nodeName || "").trim().toUpperCase();
+    if (!clean) return "";
+    const exact = allClients.find(x => String(x.host || "").trim().toUpperCase() === clean);
+    if (exact) return String(exact.host).trim().toUpperCase();
+    const byNode = allClients.find(x => x && x.sysinfo && String(x.sysinfo.pveNode || x.sysinfo.localHostname || "").trim().toUpperCase() === clean);
+    if (byNode) return String(byNode.host).trim().toUpperCase();
+    if (hintHost && hintHost.indexOf("-") > 0) {
+        const pref = hintHost.split("-")[0].toUpperCase() + "-" + clean;
+        const byPref = allClients.find(x => String(x.host || "").trim().toUpperCase() === pref);
+        if (byPref) return String(byPref.host).trim().toUpperCase();
+    }
+    return "";
+}
+
+function openPveSheet(hostName, optTab) {
+    haptic();
+    const clean = String(hostName || "").trim().toUpperCase();
+    if (!clean) return;
+    if (activePveSheetHost !== clean) {
+        activePveSheetTab = optTab || "vms";
+    } else if (optTab) {
+        activePveSheetTab = optTab;
+    }
+    activePveSheetHost = clean;
+    renderPveSheetContent(false);
+    document.getElementById("pve-sheet-backdrop").classList.add("open");
+}
+
+function closePveSheet() {
+    document.getElementById("pve-sheet-backdrop").classList.remove("open");
+    activePveSheetHost = "";
+}
+
+function switchPveSheetTab(tabId) {
+    haptic();
+    activePveSheetTab = tabId || "vms";
+    renderPveSheetContent(false);
+}
+
+function refreshOpenPveSheet() {
+    if (!activePveSheetHost) return;
+    const sheet = document.getElementById("pve-sheet-backdrop");
+    if (sheet && sheet.classList.contains("open")) {
+        renderPveSheetContent(true);
+    }
+}
+
+function runMobilePveMaintReboot(host) {
+    haptic();
+    const clean = String(host || "").trim().toUpperCase();
+    const c = allClients.find(x => String(x.host || "").trim().toUpperCase() === clean);
+    const si = (c && c.sysinfo) ? c.sysinfo : {};
+    const cl = (si.pveCluster && typeof si.pveCluster === "object") ? si.pveCluster : {};
+    const vms = Array.isArray(si.pveVms) ? si.pveVms : [];
+    const runCnt = vms.filter(v => v && !v.template && String(v.status || "").toLowerCase() === "running").length;
+    const isHaBlk = Boolean(cl.haRebootBlocked || (cl.isCluster && cl.quorumSafeForReboot === false && cl.hasActiveHa));
+    const vAfter = cl.votesAfterReboot !== undefined ? cl.votesAfterReboot : 1;
+    const vNeed = cl.quorumNeeded || 2;
+    if (isHaBlk) {
+        alert("🛑 CLUSTER-WATCHDOG-SPERRE (" + clean + ")\n\nIm Corosync-Cluster '" + (cl.clusterName || "-") + "' sind aktive HA-Ressourcen konfiguriert, aber bei Reboot verbleiben nur " + vAfter + "/" + vNeed + " Quorum-Votes.\n\nEin Reboot ohne Quorum löst auf dem Peer-Node nach ~60s einen Watchdog-Self-Fence aus und legt den gesamten Cluster lahm!\n\nLösung: Zuerst QDevice einrichten oder HA-Ressourcen deaktivieren.");
+        return;
+    }
+    const qNote = (cl.isCluster && cl.quorumSafeForReboot === false)
+        ? ("\n\n⚠️ Hinweis: Ohne QDevice fallen die Stimmen während des Reboots auf " + vAfter + "/" + vNeed + " (/etc/pve auf Peer bis Bootende read-only).")
+        : "";
+    if (!confirm("🛡️ Geordneter PVE-Wartungs-Reboot (" + clean + "):\n\n1. Vorab-Sperrprüfung über alle Gäste\n2. HA-Drain / Auto-Restore nach Reboot\n3. " + runCnt + " laufende Gäste geordnet stoppen & auf 0 aktive VMs prüfen" + qNote + "\n\nJetzt starten?")) return;
+    queueJob(clean, "pve_maint_reboot", "install", "PVE Wartungs-Reboot für " + clean + " eingereiht");
+}
+
+function runMobilePveEvacuate(host) {
+    const sel = document.getElementById("mob-pve-evac-sel");
+    const targetNode = sel ? String(sel.value || "").trim().toLowerCase() : "";
+    if (!/^[a-z0-9][a-z0-9\-]{0,62}$/.test(targetNode)) {
+        showToast("Bitte gültigen Ziel-Cluster-Node wählen");
+        return;
+    }
+    if (!confirm("🚀 Alle laufenden VMs & LXCs von " + host + " jetzt auf Cluster-Node '" + targetNode + "' migrieren?")) return;
+    queueJob(host, "pve_evacuate_" + targetNode, "install", "Node-Evakuierung nach " + targetNode + " eingereiht");
+}
+
+function runMobilePveGuestMigrate(host, vmid, gname, gstat, gtype) {
+    const sel = document.getElementById("mob-pve-mig-" + vmid);
+    const targetNode = sel ? String(sel.value || "").trim().toLowerCase() : "";
+    if (!/^\d{1,9}$/.test(vmid) || !/^[a-z0-9][a-z0-9\-]{0,62}$/.test(targetNode)) {
+        showToast("Ungültige VMID oder Ziel-Node");
+        return;
+    }
+    const modeLbl = (gstat === "running")
+        ? (gtype === "lxc" ? "Container läuft -> Online/Restart-Migration" : "VM läuft -> Live-Migration (--online 1)")
+        : "Gast gestoppt -> Offline-Migration";
+    if (!confirm("➡️ Gast " + vmid + " (" + (gname || vmid) + ") nach '" + targetNode + "' migrieren?\n(" + modeLbl + ")")) return;
+    queueJob(host, "pve_guest_migrate_" + vmid + "_" + targetNode, "install", "Migration Gast " + vmid + " -> " + targetNode + " eingereiht");
+}
+
+function renderPveSheetContent(isLive) {
+    const box = document.getElementById("pve-sheet-detail");
+    if (!box || !activePveSheetHost) return;
+    const prevSel = {};
+    if (isLive) {
+        box.querySelectorAll("select[data-pve-sel-vmid]").forEach(s => {
+            prevSel[s.getAttribute("data-pve-sel-vmid")] = s.value;
+        });
+    }
+    const prevEvac = (isLive && document.getElementById("mob-pve-evac-sel")) ? document.getElementById("mob-pve-evac-sel").value : "";
+
+    const c = allClients.find(x => String(x.host || "").trim().toUpperCase() === activePveSheetHost);
+    if (!c || !c.sysinfo) {
+        box.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;"><strong>🟧 Proxmox Cockpit</strong><button type="button" class="pill-btn" data-act="close-pve">✕</button></div><div class="empty-box" style="margin-top:10px;">Keine Proxmox-Daten verfügbar.</div>';
+        return;
+    }
+    const si = c.sysinfo || {};
+    const h = String(c.host || activePveSheetHost).trim().toUpperCase();
+    const hEsc = esc(h);
+    const hasV12 = Array.isArray(si.pveVms);
+    const vms = hasV12 ? si.pveVms : [];
+    const peerVms = Array.isArray(si.pvePeerVms) ? si.pvePeerVms : [];
+    const storages = Array.isArray(si.pveStorages) ? si.pveStorages : [];
+    const zfsPools = Array.isArray(si.pveZfsPools) ? si.pveZfsPools : [];
+    const backups = Array.isArray(si.pveBackups) ? si.pveBackups : [];
+    const cl = (si.pveCluster && typeof si.pveCluster === "object") ? si.pveCluster : {
+        isCluster: false, clusterName: "Standalone", quorate: true, quorumSafeForReboot: true,
+        nodesTotal: 1, nodesOnline: 1, migrationTargets: [], nodes: []
+    };
+    const migTargets = Array.isArray(cl.migrationTargets) ? cl.migrationTargets : [];
+    const nonTmpl = vms.filter(v => v && !v.template);
+    const runVms = nonTmpl.filter(v => String(v.status || "").toLowerCase() === "running");
+
+    const isHaBlk = Boolean(cl.haRebootBlocked || (cl.isCluster && cl.quorumSafeForReboot === false && cl.hasActiveHa));
+    const vInfo = (cl.totalVotes !== undefined && cl.quorumNeeded !== undefined)
+        ? (String(cl.votesAfterReboot !== undefined ? cl.votesAfterReboot : 0) + "/" + String(cl.quorumNeeded) + " Votes")
+        : (String(cl.nodesOnline || 1) + "/" + String(cl.nodesTotal || 1));
+    let clBadge = '<span class="tag lin">🖥️ Standalone</span>';
+    if (cl.isCluster) {
+        if (cl.quorate === false) {
+            clBadge = '<span class="tag err">🔴 KEIN QUORUM (' + esc(cl.clusterName) + ')</span>';
+        } else if (isHaBlk) {
+            clBadge = '<span class="tag err">🛑 HA-Sperre (' + esc(vInfo) + ')</span>';
+        } else if (cl.quorumSafeForReboot === false) {
+            clBadge = '<span class="tag warn">🟡 ' + esc(cl.clusterName) + ' (' + esc(vInfo) + ')</span>';
+        } else {
+            clBadge = '<span class="tag" style="background:rgba(16,185,129,0.2);color:#6ee7b7;">🟢 ' + esc(cl.clusterName) + ' (' + esc(cl.nodesOnline) + '/' + esc(cl.nodesTotal) + ' Quorum OK)</span>';
+        }
+    }
+
+    let html = '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">'
+        + '<div><div style="font-size:1.03rem;font-weight:800;color:#fdba74;">🟧 ' + hEsc + '</div>'
+        + '<div style="font-size:0.72rem;color:var(--muted);margin-top:2px;">' + esc(si.pveVersion || si.os || "Proxmox VE") + ' • Agent v' + esc(si.agentVersion || "1.0") + '</div>'
+        + '<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;">' + clBadge
+        + '<span class="tag" style="background:rgba(234,88,12,0.2);color:#fdba74;">🖥️ ' + runVms.length + '/' + nonTmpl.length + ' aktiv</span>'
+        + '<span class="tag ' + (si.pveStorageHealthy === false ? 'err' : '') + '">' + (si.pveStorageHealthy === false ? '⚠️ ' : '💾 ') + esc(si.pveZfsSummary || "Storage OK") + '</span>'
+        + '</div></div>'
+        + '<button type="button" class="pill-btn" data-act="close-pve">✕</button></div>';
+
+    if (!hasV12) {
+        html += '<div class="card" style="margin-top:12px;border-color:rgba(249,115,22,0.5);background:rgba(234,88,12,0.13);">'
+            + '<div style="font-weight:800;color:#fdba74;margin-bottom:5px;">⚡ Agent-Update auf v1.2.1 benötigt</div>'
+            + '<div style="font-size:0.76rem;color:#fed7aa;line-height:1.4;">Dieser Proxmox-Node läuft noch mit Agent v' + esc(si.agentVersion || "1.0") + ' (' + esc(si.pveGuests || "-") + '). Aktualisiere den Agent mit 1 Tipp für Live-VM-Steuerung, Corosync-Cluster &amp; Live-Migration:</div>'
+            + '<button type="button" class="act-btn warn" style="margin-top:9px;width:100%;" data-act="queue-job" data-host="' + hEsc + '" data-pkg="crmm-agent" data-jact="upgrade" data-toast="Linux-Agent-Update auf v1.2.1 eingereiht">⚡ Linux-Agent jetzt aktualisieren</button>'
+            + '</div>';
+        box.innerHTML = html;
+        return;
+    }
+
+    html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;">'
+        + '<button type="button" class="act-btn" data-act="queue-job" data-host="' + hEsc + '" data-pkg="pve_refresh" data-jact="install" data-toast="Proxmox-Status-Refresh angefordert">🔄 Live-Refresh</button>'
+        + '<button type="button" class="act-btn primary" data-act="open-term" data-host="' + hEsc + '">&gt;_ PVE Shell</button>'
+        + '<button type="button" class="act-btn warn" data-act="confirm-job" data-host="' + hEsc + '" data-pkg="pve_all_shutdown" data-jact="install" data-question="Alle laufenden VMs &amp; LXCs (' + runVms.length + ') auf ' + hEsc + ' in umgekehrter Boot-Order sauber herunterfahren?">⏻ Alle Gäste (' + runVms.length + ')</button>'
+        + '<button type="button" class="act-btn danger" data-act="pve-maint-reboot" data-host="' + hEsc + '">' + (isHaBlk ? '🛑 Reboot (HA-Sperre)' : '🛡️ Wartungs-Reboot') + '</button>'
+        + '</div>';
+
+    if (migTargets.length > 0) {
+        const ndMapMob = {};
+        (Array.isArray(cl.nodes) ? cl.nodes : []).forEach(n => { if (n && n.name) ndMapMob[n.name] = n; });
+        const evOpts = migTargets.map(tn => {
+            const ni = ndMapMob[tn];
+            const fGb = (ni && ni.ramMaxGb > 0) ? Math.max(0, (Number(ni.ramMaxGb) - Number(ni.ramUsedGb || 0))).toFixed(1) : "";
+            return '<option value="' + esc(tn) + '"' + (prevEvac === tn ? ' selected' : '') + '>nach ' + esc(tn) + (fGb ? (' (' + fGb + ' GB frei)') : '') + '</option>';
+        }).join("");
+        html += '<div style="display:flex;gap:6px;margin-top:6px;align-items:center;">'
+            + '<select id="mob-pve-evac-sel" class="inp" style="flex:1;padding:7px 9px;font-size:0.76rem;">' + evOpts + '</select>'
+            + '<button type="button" class="act-btn warn" data-act="pve-evac" data-host="' + hEsc + '">🚀 Node evakuieren</button>'
+            + '</div>';
+    }
+
+    html += '<div class="gen-seg" style="margin-top:10px;">'
+        + '<button type="button" class="gen-seg-btn' + (activePveSheetTab === "vms" ? " active" : "") + '" data-act="pve-tab" data-ptab="vms">🖥️ VMs (' + nonTmpl.length + ')</button>'
+        + '<button type="button" class="gen-seg-btn' + (activePveSheetTab === "cluster" ? " active" : "") + '" data-act="pve-tab" data-ptab="cluster">🌐 Cluster (' + (cl.nodesTotal || 1) + ')</button>'
+        + '<button type="button" class="gen-seg-btn' + (activePveSheetTab === "storage" ? " active" : "") + '" data-act="pve-tab" data-ptab="storage">💾 Storage</button>'
+        + '<button type="button" class="gen-seg-btn' + (activePveSheetTab === "backups" ? " active" : "") + '" data-act="pve-tab" data-ptab="backups">🗄️ Backups</button>'
+        + '</div>';
+
+    if (activePveSheetTab === "vms") {
+        if (vms.length === 0) {
+            html += '<div class="empty-box" style="margin-top:10px;">Keine lokalen VMs oder LXC-Container auf diesem Node.</div>';
+        } else {
+            html += '<div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">' + vms.map(v => {
+                const vid = String(v.vmid || "");
+                const vidEsc = esc(vid);
+                const nm = String(v.name || ("vm-" + vid));
+                const nmEsc = esc(nm);
+                const gt = String(v.type || "qemu").toLowerCase();
+                const gs = String(v.status || "stopped").toLowerCase();
+                const isRun = (gs === "running");
+                const isTmpl = !!v.template;
+                const repl = Array.isArray(v.replTargets) ? v.replTargets : [];
+                const pciBlk = String(v.pinnedReason || "").indexOf("PCIe-Local") >= 0;
+
+                let btns = "";
+                if (!isTmpl) {
+                    if (!isRun) {
+                        btns += '<button type="button" class="mini-btn" style="border-color:rgba(16,185,129,0.5);color:#6ee7b7;" data-act="queue-job" data-host="' + hEsc + '" data-pkg="pve_guest_start_' + vidEsc + '" data-jact="install" data-toast="Start Gast ' + vidEsc + ' eingereiht">▶️ Start</button>';
+                    } else {
+                        btns += '<button type="button" class="mini-btn" style="border-color:rgba(249,115,22,0.5);color:#fdba74;" data-act="confirm-job" data-host="' + hEsc + '" data-pkg="pve_guest_shutdown_' + vidEsc + '" data-jact="install" data-question="Gast ' + vidEsc + ' (' + nmEsc + ') sauber herunterfahren?">⏻ Shutdown</button>';
+                        btns += '<button type="button" class="mini-btn" data-act="confirm-job" data-host="' + hEsc + '" data-pkg="pve_guest_reboot_' + vidEsc + '" data-jact="install" data-question="Gast ' + vidEsc + ' (' + nmEsc + ') neu starten?">🔄 Reboot</button>';
+                        btns += '<button type="button" class="mini-btn" style="border-color:rgba(244,63,94,0.5);color:#fda4af;" data-act="confirm-job" data-host="' + hEsc + '" data-pkg="pve_guest_stop_' + vidEsc + '" data-jact="install" data-question="⚠️ FORCE-STOP: Gast ' + vidEsc + ' (' + nmEsc + ') sofort HART stromlos schalten?">⏹️ Stop</button>';
+                    }
+                    btns += '<button type="button" class="mini-btn" data-act="queue-job" data-host="' + hEsc + '" data-pkg="pve_guest_snapshot_' + vidEsc + '" data-jact="install" data-toast="Snapshot für Gast ' + vidEsc + ' eingereiht">📸 Snap</button>';
+                    btns += '<button type="button" class="mini-btn" data-act="confirm-job" data-host="' + hEsc + '" data-pkg="pve_guest_backup_' + vidEsc + '" data-jact="install" data-question="Sofortiges vzdump-Backup für Gast ' + vidEsc + ' (' + nmEsc + ') starten?">🗄️ Backup</button>';
+                }
+
+                let migRow = "";
+                if (!isTmpl && migTargets.length > 0) {
+                    const defT = prevSel[vid] || (repl.length > 0 && migTargets.indexOf(repl[0]) >= 0 ? repl[0] : migTargets[0]);
+                    const mOpts = migTargets.map(tn => '<option value="' + esc(tn) + '"' + (tn === defT ? ' selected' : '') + '>' + esc(tn) + '</option>').join("");
+                    migRow = '<div style="display:flex;gap:6px;margin-top:6px;align-items:center;">'
+                        + '<select id="mob-pve-mig-' + vidEsc + '" data-pve-sel-vmid="' + vidEsc + '" class="inp" style="flex:1;padding:5px 8px;font-size:0.73rem;"' + (pciBlk ? ' disabled' : '') + '>' + mOpts + '</select>'
+                        + '<button type="button" class="mini-btn" style="border-color:rgba(249,115,22,0.55);color:#fdba74;" data-act="pve-guest-mig" data-host="' + hEsc + '" data-vmid="' + vidEsc + '" data-gname="' + nmEsc + '" data-gstatus="' + esc(gs) + '" data-gtype="' + esc(gt) + '"' + (pciBlk ? ' disabled' : '') + '>➡️ Migrieren</button>'
+                        + '</div>';
+                }
+
+                return '<div class="card" style="padding:10px 11px;margin:0;">'
+                    + '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">'
+                    + '<div style="font-weight:800;font-size:0.84rem;"><span style="color:#fdba74;font-family:monospace;">#' + vidEsc + '</span> ' + nmEsc + ' <span class="tag">' + esc(gt.toUpperCase()) + '</span></div>'
+                    + '<span class="tag ' + (isTmpl ? '' : (isRun ? 'lin' : '')) + '">' + (isTmpl ? 'Template' : (isRun ? ('🟢 ' + esc(v.uptime || 'aktiv')) : ('⚪ ' + esc(gs)))) + '</span>'
+                    + '</div>'
+                    + '<div style="font-size:0.72rem;color:var(--muted);margin-top:4px;">💻 ' + esc(v.cpuPct || 0) + '% (' + esc(v.vcpus || 1) + ' vCPU) • 🧠 ' + esc(v.ramUsedGb || 0) + '/' + esc(v.ramMaxGb || 0) + ' GB • 💾 ' + esc(v.diskGb || 0) + ' GB</div>'
+                    + '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;">'
+                    + '<span class="tag">' + (v.onboot ? ('Autostart' + (v.bootOrderLabel && v.bootOrderLabel !== '-' ? (' #' + esc(v.bootOrderLabel)) : '')) : 'Manuell') + '</span>'
+                    + (v.storage && v.storage !== '-' ? ('<span class="tag">' + (v.shared ? '🌐 ' : '💽 ') + esc(v.storage) + '</span>') : '')
+                    + (v.haState ? ('<span class="tag warn">🛡️ HA: ' + esc(v.haState) + '</span>') : '')
+                    + (repl.length ? ('<span class="tag syno">🔁 &rarr; ' + esc(repl.join(", ")) + '</span>') : '')
+                    + (v.pinnedReason ? ('<span class="tag err">📌 ' + esc(v.pinnedReason) + '</span>') : '')
+                    + (v.lock ? ('<span class="tag warn">🔒 ' + esc(v.lock) + '</span>') : '')
+                    + '</div>'
+                    + (btns ? ('<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;">' + btns + '</div>') : '')
+                    + migRow
+                    + '</div>';
+            }).join("") + '</div>';
+        }
+    } else if (activePveSheetTab === "cluster") {
+        const nodes = Array.isArray(cl.nodes) ? cl.nodes : [];
+        html += '<div class="card" style="margin-top:8px;padding:10px 11px;">'
+            + '<div style="font-weight:800;font-size:0.82rem;color:#fdba74;">' + (cl.isCluster ? ('🌐 Corosync: ' + esc(cl.clusterName)) : '🖥️ Standalone Hypervisor') + '</div>'
+            + '<div style="font-size:0.73rem;color:' + (isHaBlk ? '#fca5a5' : (cl.quorumSafeForReboot === false ? '#fed7aa' : '#cbd5e1')) + ';margin-top:4px;">'
+            + (isHaBlk ? ('🛑 HA-Watchdog-Sperre (' + esc(vInfo) + ' bei Reboot -> Peer Self-Fence-Gefahr!)') : (cl.quorumSafeForReboot === false ? ('⚠️ Ohne QDevice kein Quorum während Reboot (' + esc(vInfo) + ')') : ('✅ Quorum bleibt bei Node-Reboot erhalten (' + esc(vInfo) + ')')))
+            + '</div>'
+            + (cl.corosyncRings ? ('<div style="font-size:0.71rem;color:#5cc4ee;font-family:monospace;margin-top:4px;">' + esc(cl.corosyncRings) + '</div>') : '')
+            + '</div>';
+        html += nodes.map(nd => {
+            const peerRmm = !nd.local ? findMobileRmmHostByPveNode(nd.name, h) : "";
+            return '<div class="card" style="padding:10px 11px;margin-top:7px;">'
+                + '<div style="display:flex;justify-content:space-between;align-items:center;">'
+                + '<div style="font-weight:800;font-size:0.83rem;">' + (nd.online ? '🟢 ' : '🔴 ') + esc(nd.name) + (nd.local ? ' <span class="tag warn">Lokal</span>' : '') + '</div>'
+                + '<span style="font-size:0.71rem;color:var(--muted);">' + esc(nd.ip || '') + '</span></div>'
+                + '<div style="font-size:0.72rem;color:#cbd5e1;margin-top:4px;">🖥️ ' + esc(nd.runningCount || 0) + '/' + esc(nd.guestCount || 0) + ' Gäste • CPU ' + esc(nd.cpuPct || 0) + '% • RAM ' + esc(nd.ramUsedGb || 0) + '/' + esc(nd.ramMaxGb || 0) + ' GB</div>'
+                + (peerRmm ? ('<button type="button" class="mini-btn" style="margin-top:6px;border-color:rgba(249,115,22,0.55);color:#fdba74;" data-act="open-pve" data-host="' + esc(peerRmm) + '">🔎 Zu ' + esc(peerRmm) + ' wechseln</button>') : '')
+                + '</div>';
+        }).join("");
+        if (peerVms.length > 0) {
+            html += '<div style="font-size:0.77rem;font-weight:800;margin:10px 0 5px 0;">🖥️ Gäste auf Peer-Nodes (' + peerVms.length + ')</div>'
+                + '<div class="hist-list">' + peerVms.map(pv => '<div class="hist-row"><strong>#' + esc(pv.vmid) + ' ' + esc(pv.name) + '</strong> (' + esc(String(pv.type || '').toUpperCase()) + ') &rarr; <code>' + esc(pv.node) + '</code> • ' + (pv.status === 'running' ? '🟢 aktiv' : '⚪ ' + esc(pv.status)) + '</div>').join("") + '</div>';
+        }
+    } else if (activePveSheetTab === "storage") {
+        if (zfsPools.length > 0) {
+            html += '<div style="font-size:0.77rem;font-weight:800;margin:8px 0 5px 0;">🛡️ ZFS-Pools</div>' + zfsPools.map(zp => {
+                const zOk = String(zp.health || "").toUpperCase() === "ONLINE";
+                return '<div class="card" style="padding:9px 11px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;">'
+                    + '<div><strong>' + esc(zp.name) + '</strong><div style="font-size:0.71rem;color:var(--muted);">' + esc(zp.alloc) + ' / ' + esc(zp.size) + ' (' + esc(zp.cap) + ')</div></div>'
+                    + '<span class="tag ' + (zOk ? 'lin' : 'err') + '">' + (zOk ? '🟢 ' : '🔴 ') + esc(zp.health) + '</span></div>';
+            }).join("");
+        }
+        html += '<div style="font-size:0.77rem;font-weight:800;margin:8px 0 5px 0;">💾 Proxmox Storages</div>'
+            + (storages.length === 0 ? '<div class="empty-box">Keine Storages gemeldet.</div>' : storages.map(st => {
+                const pct = Math.min(100, Math.max(0, Number(st.usedPct || 0)));
+                const col = pct >= 92 ? "#f43f5e" : (pct >= 80 ? "#f97316" : "#10b981");
+                return '<div class="card" style="padding:9px 11px;margin-bottom:6px;">'
+                    + '<div style="display:flex;justify-content:space-between;align-items:center;"><strong>' + esc(st.name) + '</strong><span class="tag">' + (st.shared ? '🌐 Shared' : '💽 Lokal') + ' • ' + esc(st.type) + '</span></div>'
+                    + '<div style="height:6px;background:#020617;border-radius:999px;overflow:hidden;margin:6px 0;"><div style="width:' + pct + '%;height:100%;background:' + col + ';"></div></div>'
+                    + '<div style="display:flex;justify-content:space-between;font-size:0.72rem;color:#cbd5e1;"><span>' + esc(st.usedGb || 0) + ' / ' + esc(st.totalGb || 0) + ' GB</span><strong>' + pct + '%</strong></div></div>';
+            }).join(""));
+    } else if (activePveSheetTab === "backups") {
+        html += backups.length === 0
+            ? ('<div class="empty-box" style="margin-top:8px;">Keine lokalen vzdump-Tasks (' + esc(si.pveLastBackup || '-') + ').</div>')
+            : ('<div class="hist-list" style="margin-top:8px;">' + backups.map(bk => '<div class="hist-row">' + (bk.ok ? '🟢 ' : '🔴 ') + '<strong>#' + esc(bk.vmid) + ' ' + esc(bk.guestName) + '</strong> • ' + esc(bk.startTime) + ' (' + esc(bk.duration) + ') – ' + esc(bk.status) + '</div>').join("") + '</div>');
+    }
+
+    box.innerHTML = html;
+}
+
+function isHyperVHost(c) {
+    if (!c || getHostKind(c) !== "windows") return false;
+    const si = c.sysinfo || {};
+    return si.isHyperV === true || String(si.isHyperV || "").toLowerCase() === "true";
+}
+
+let activeHvSheetHost = "";
+let activeHvSheetTab = "vms";
+
+function openHvSheet(hostName, optTab) {
+    haptic();
+    const clean = String(hostName || "").trim();
+    if (!clean) return;
+    if (activeHvSheetHost.toUpperCase() !== clean.toUpperCase()) {
+        activeHvSheetTab = optTab || "vms";
+    } else if (optTab) {
+        activeHvSheetTab = optTab;
+    }
+    activeHvSheetHost = clean;
+    renderHvSheetContent();
+    document.getElementById("hv-sheet-backdrop").classList.add("open");
+}
+
+function closeHvSheet() {
+    document.getElementById("hv-sheet-backdrop").classList.remove("open");
+    activeHvSheetHost = "";
+}
+
+function switchHvSheetTab(tabId) {
+    haptic();
+    activeHvSheetTab = tabId || "vms";
+    renderHvSheetContent();
+}
+
+function refreshOpenHvSheet() {
+    if (!activeHvSheetHost) return;
+    const bd = document.getElementById("hv-sheet-backdrop");
+    if (bd && bd.classList.contains("open")) {
+        renderHvSheetContent();
+    }
+}
+
+async function runMobileHvMaintReboot(hostName) {
+    haptic();
+    const c = allClients.find(x => x && String(x.host || "").toUpperCase() === String(hostName || "").toUpperCase());
+    const si = (c && c.sysinfo) || {};
+    const vms = Array.isArray(si.hvVms) ? si.hvVms : [];
+    const runVms = vms.filter(v => v && String(v.status || "").toLowerCase() === "running");
+    const cl = si.hvCluster || {};
+    const runClustered = runVms.filter(v => v && v.clustered === true);
+    if (cl.isCluster && Number(cl.nodesOnline || 1) >= 2 && runClustered.length > 0) {
+        alert("🛑 FAILOVER-CLUSTER SCHUTZ (" + hostName + ")\n\nAuf diesem Cluster-Node laufen " + runClustered.length + " geclusterte HA-VM(s).\nBitte führe im Hyper-V-Cockpit zuerst '🚀 Cluster-Drain' aus!");
+        return;
+    }
+    const manualCnt = runVms.filter(v => String(v.autoStart || "none") === "none").length;
+    const autoNote = manualCnt > 0
+        ? ("\nℹ️ Strikte Hyper-V-Autostart-Regel: " + manualCnt + " laufende VM(s) stehen auf 'Nichts tun' (Manuell) und bleiben nach dem Reboot strikt ausgeschaltet.")
+        : "\n✅ Nach dem Reboot starten ausschliesslich die in Hyper-V hinterlegten Autostart-VMs in StartDelay-Reihenfolge (0s DCs zuerst).";
+    const msg = "🛡️ GEORDNETER HYPER-V WARTUNGS-REBOOT (" + hostName + ")\n\n"
+        + "1. Vorab-Sperrprüfung über alle VMs (Backup/Migration/Snapshot).\n"
+        + "2. Laufende VMs (" + runVms.length + ") in umgekehrter StartDelay-Reihenfolge sauber via Integrationsdienst herunterfahren.\n"
+        + "3. Live-Prüfung auf 0 laufende VMs -> Host-Reboot."
+        + autoNote + "\n\nJetzt starten?";
+    if (!confirm(msg)) return;
+    await queueJob(hostName, "hv_maint_reboot", "install", "Hyper-V Wartungs-Reboot für " + hostName + " eingereiht");
+}
+
+function renderHvSheetContent() {
+    const box = document.getElementById("hv-sheet-detail");
+    if (!box || !activeHvSheetHost) return;
+    const c = allClients.find(x => x && String(x.host || "").toUpperCase() === activeHvSheetHost.toUpperCase());
+    if (!c) {
+        box.innerHTML = '<div class="empty-box">Hyper-V-Host nicht gefunden.</div>';
+        return;
+    }
+    const h = String(c.host || "");
+    const hEsc = esc(h);
+    const si = c.sysinfo || {};
+    const hasHv = Array.isArray(si.hvVms);
+    const vms = hasHv ? si.hvVms : [];
+    const storages = Array.isArray(si.hvStorages) ? si.hvStorages : [];
+    const cl = (si.hvCluster && typeof si.hvCluster === "object") ? si.hvCluster : { isCluster: false, clusterName: "Standalone", nodesOnline: 1, nodesTotal: 1, localNodeState: "Standalone" };
+    const runVms = vms.filter(v => v && String(v.status || "").toLowerCase() === "running");
+    const runClustered = runVms.filter(v => v && v.clustered === true);
+    const drainNeeded = Boolean(cl.isCluster && Number(cl.nodesOnline || 1) >= 2 && runClustered.length > 0);
+    const totalCnt = si.hvVmsTotal !== undefined ? Number(si.hvVmsTotal) : vms.length;
+
+    let clBadge = '<span class="tag win">🖥️ Standalone Hyper-V</span>';
+    if (cl.isCluster) {
+        const paused = String(cl.localNodeState || "").toLowerCase() === "paused";
+        clBadge = '<span class="tag ' + (paused ? 'warn' : 'lin') + '">' + (paused ? '🟡 ' : '🟢 ') + 'Cluster ' + esc(cl.clusterName || "HA") + ' (' + esc(cl.nodesOnline || 1) + '/' + esc(cl.nodesTotal || 1) + ')</span>';
+    }
+
+    let html = '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px;">'
+        + '<div><div style="font-weight:800;font-size:0.96rem;color:#93c5fd;">🟦 ' + hEsc + ' • Hyper-V Cockpit</div>'
+        + '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;">' + clBadge
+        + '<span class="tag" style="background:rgba(37,99,235,0.22);color:#93c5fd;">🖥️ ' + runVms.length + '/' + totalCnt + ' VMs</span>'
+        + '<span class="tag ' + (si.hvStorageHealthy === false ? 'err' : '') + '">' + (si.hvStorageHealthy === false ? '⚠️ ' : '💾 ') + esc(si.hvStorageSummary || "Volumes OK") + '</span></div></div>'
+        + '<button type="button" class="pill-btn" data-act="close-hv">✕</button></div>';
+
+    if (!hasHv) {
+        html += '<div class="card" style="border-color:rgba(59,130,246,0.5);">'
+            + '<div style="font-size:0.76rem;color:#bfdbfe;line-height:1.4;">Für das Live-Hyper-V-Cockpit bitte <strong>crmm-agent</strong> auf v3.0.17 aktualisieren:</div>'
+            + '<button type="button" class="act-btn primary" style="margin-top:8px;width:100%;" data-act="queue-job" data-host="' + hEsc + '" data-pkg="crmm-agent" data-jact="upgrade" data-toast="crmm-agent-Update eingereiht">⚡ Kiosk-Agent jetzt aktualisieren</button></div>';
+        box.innerHTML = html;
+        return;
+    }
+
+    html += '<div class="action-grid" style="margin-bottom:8px;">'
+        + '<button type="button" class="act-btn" data-act="queue-job" data-host="' + hEsc + '" data-pkg="hv_refresh" data-jact="install" data-toast="Hyper-V-Refresh eingereiht">🔄 Refresh</button>'
+        + '<button type="button" class="act-btn warn" data-act="confirm-job" data-host="' + hEsc + '" data-pkg="hv_all_shutdown" data-jact="install" data-question="Alle laufenden Hyper-V VMs (' + runVms.length + ') auf ' + hEsc + ' in umgekehrter StartDelay-Reihenfolge sauber herunterfahren (Host bleibt an)?">⏻ Alle VMs aus (' + runVms.length + ')</button>'
+        + '<button type="button" class="act-btn danger" style="grid-column:span 2;" data-act="hv-maint-reboot" data-host="' + hEsc + '">' + (drainNeeded ? '🛑 Wartungs-Reboot (erst Live-Drain!)' : '🛡️ Geordneter Hyper-V-Wartungs-Reboot') + '</button>'
+        + '</div>';
+
+    if (cl.isCluster) {
+        html += '<div class="action-grid" style="margin-bottom:8px;">'
+            + '<button type="button" class="act-btn primary" data-act="confirm-job" data-host="' + hEsc + '" data-pkg="hv_cluster_drain" data-jact="install" data-question="Failover-Cluster Node ' + hEsc + ' per Live-Drain leeren (Suspend-ClusterNode -Drain -Wait)?">🚀 Cluster-Drain</button>'
+            + '<button type="button" class="act-btn success" data-act="confirm-job" data-host="' + hEsc + '" data-pkg="hv_cluster_resume" data-jact="install" data-question="Failover-Cluster Node ' + hEsc + ' wieder aktivieren (Resume-ClusterNode)?">▶️ Node aktivieren</button>'
+            + '</div>';
+    }
+
+    html += '<div class="gen-seg-bar" style="margin-bottom:8px;">'
+        + '<button type="button" class="gen-seg-btn' + (activeHvSheetTab === "vms" ? " active" : "") + '" data-act="hv-tab" data-htab="vms">🖥️ VMs (' + vms.length + ')</button>'
+        + '<button type="button" class="gen-seg-btn' + (activeHvSheetTab === "storage" ? " active" : "") + '" data-act="hv-tab" data-htab="storage">💾 Volumes (' + storages.length + ')</button>'
+        + '</div>';
+
+    if (activeHvSheetTab === "vms") {
+        if (vms.length === 0) {
+            html += '<div class="empty-box">Keine lokalen Hyper-V VMs auf diesem Host registriert.</div>';
+        } else {
+            html += vms.map(v => {
+                const vid = String(v.vmId || "").toLowerCase();
+                const vidEsc = esc(vid);
+                const gname = String(v.name || vid.slice(0, 8));
+                const gnEsc = esc(gname);
+                const isRun = String(v.status || "").toLowerCase() === "running";
+                const autoCode = String(v.autoStart || "none");
+                const delaySec = Number(v.startDelaySec || 0);
+                const lockStr = String(v.lock || "");
+                const autoTag = autoCode === "always"
+                    ? ('<span class="tag lin">🟢 Immer' + (delaySec > 0 ? (' +' + delaySec + 's') : '') + '</span>')
+                    : (autoCode === "if_running"
+                        ? ('<span class="tag win">🔵 Wenn aktiv' + (delaySec > 0 ? (' +' + delaySec + 's') : '') + '</span>')
+                        : '<span class="tag">⚪ Nichts tun (Manuell)</span>');
+
+                let btns = "";
+                if (!lockStr) {
+                    if (!isRun) {
+                        btns += '<button type="button" class="mini-btn" style="border-color:rgba(16,185,129,0.55);color:#6ee7b7;" data-act="queue-job" data-host="' + hEsc + '" data-pkg="hv_guest_start_' + vidEsc + '" data-jact="install" data-toast="Start ' + gnEsc + ' eingereiht">▶️ Start</button> ';
+                    } else {
+                        btns += '<button type="button" class="mini-btn" style="border-color:rgba(249,115,22,0.55);color:#fdba74;" data-act="confirm-job" data-host="' + hEsc + '" data-pkg="hv_guest_shutdown_' + vidEsc + '" data-jact="install" data-question="Hyper-V VM ' + gnEsc + ' sauber herunterfahren?">⏻ Shutdown</button> ';
+                        btns += '<button type="button" class="mini-btn" data-act="confirm-job" data-host="' + hEsc + '" data-pkg="hv_guest_save_' + vidEsc + '" data-jact="install" data-question="Zustand von VM ' + gnEsc + ' speichern (Save)?">💾 Save</button> ';
+                        btns += '<button type="button" class="mini-btn" data-act="confirm-job" data-host="' + hEsc + '" data-pkg="hv_guest_reboot_' + vidEsc + '" data-jact="install" data-question="VM ' + gnEsc + ' sauber neu starten?">🔄</button> ';
+                        btns += '<button type="button" class="mini-btn" style="border-color:rgba(244,63,94,0.55);color:#fda4af;" data-act="confirm-job" data-host="' + hEsc + '" data-pkg="hv_guest_stop_' + vidEsc + '" data-jact="install" data-question="⚠️ VM ' + gnEsc + ' sofort HART ausschalten (Turn Off)?">⏹️</button> ';
+                    }
+                    btns += '<button type="button" class="mini-btn" data-act="queue-job" data-host="' + hEsc + '" data-pkg="hv_guest_checkpoint_' + vidEsc + '" data-jact="install" data-toast="Checkpoint für ' + gnEsc + ' eingereiht">📸 CP</button>';
+                }
+
+                const ramTxt = Number(v.ramGb || 0) > 0 ? (Number(v.ramGb).toFixed(1) + " GB") : (Number(v.ramMb || 0) + " MB");
+                return '<div class="card" style="padding:9px 11px;margin-bottom:7px;">'
+                    + '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">'
+                    + '<div><strong>' + gnEsc + '</strong> <span class="tag">Gen ' + esc(v.generation || 2) + '</span></div>'
+                    + '<div>' + (isRun ? '<span class="tag lin">🟢 Running</span>' : ('<span class="tag">⚪ ' + esc(v.stateLabel || v.status) + '</span>')) + '</div></div>'
+                    + '<div style="font-size:0.72rem;color:#94a3b8;margin-top:4px;">💻 ' + esc(v.cpuPct || 0) + '% (' + esc(v.vcpus || 1) + ' vCPU) • 🧠 ' + esc(ramTxt) + (v.dynamicMemory ? ' (Dyn.)' : '') + ' • ⏱️ ' + esc(v.uptime || '-') + '</div>'
+                    + '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;">' + autoTag
+                    + (v.storage && v.storage !== '-' ? ('<span class="tag">💽 ' + esc(v.storage) + '</span>') : '')
+                    + (v.clustered ? '<span class="tag syno">🛡️ HA</span>' : '')
+                    + (Number(v.checkpoints || 0) > 0 ? ('<span class="tag">📸 ' + Number(v.checkpoints) + '</span>') : '')
+                    + (lockStr ? ('<span class="tag err">🔒 ' + esc(lockStr) + '</span>') : '')
+                    + '</div>'
+                    + (btns ? ('<div style="margin-top:7px;display:flex;flex-wrap:wrap;gap:5px;">' + btns + '</div>') : '')
+                    + '</div>';
+            }).join("");
+        }
+    } else {
+        html += storages.length === 0
+            ? '<div class="empty-box">Keine Hyper-V Volumes gemeldet.</div>'
+            : storages.map(st => {
+                const pct = Math.min(100, Math.max(0, Number(st.usedPct || 0)));
+                const col = pct >= 92 ? "#f43f5e" : (pct >= 80 ? "#f97316" : "#3b82f6");
+                return '<div class="card" style="padding:9px 11px;margin-bottom:6px;">'
+                    + '<div style="display:flex;justify-content:space-between;align-items:center;"><strong>💾 ' + esc(st.name) + '</strong><span class="tag">' + esc(st.type || "NTFS") + '</span></div>'
+                    + '<div style="height:6px;background:#020617;border-radius:999px;overflow:hidden;margin:6px 0;"><div style="width:' + pct + '%;height:100%;background:' + col + ';"></div></div>'
+                    + '<div style="display:flex;justify-content:space-between;font-size:0.72rem;color:#cbd5e1;"><span>' + esc(st.usedGb || 0) + ' / ' + esc(st.totalGb || 0) + ' GB (' + esc(st.freeGb || 0) + ' GB frei)</span><strong>' + pct + '%</strong></div></div>';
+            }).join("");
+    }
+
+    box.innerHTML = html;
+}
+
+async function queueJob(host, packageId, action, toastLabel) {
+    haptic();
+    try {
+        const res = await apiJson("/jobs.aspx?rmm_queue=1", {
+            method: "POST",
+            body: { jobs: [{ host: host, packageId: packageId, action: action || "install" }] }
+        });
+        if (res && (res.status === "ok" || res.queued != null || res.id)) {
+            showToast("✅ " + (toastLabel || ("Job für " + host + " eingereiht")));
+            setTimeout(() => refreshAllData(false), 800);
+        } else {
+            showToast("⚠️ " + ((res && res.message) || "Job konnte nicht eingereiht werden"));
+        }
+    } catch (e) {
+        showToast("❌ Fehler beim Senden des Auftrags");
+    }
+}
+
+function confirmHostAction(host, packageId, action, question) {
+    if (confirm(question)) {
+        queueJob(host, packageId, action, "Auftrag an " + host + " gesendet");
+    }
+}
+
+function queueCustomPkg(host, action) {
+    const inp = document.getElementById("custom-pkg-" + host);
+    if (!inp) return;
+    const pkg = (inp.value || "").trim();
+    if (!pkg) { showToast("Bitte zuerst Paketnamen eingeben"); return; }
+    queueJob(host, pkg, action, pkg + " (" + action + ") auf " + host + " eingereiht");
+    inp.value = "";
+}
+
+async function resolveHelpRequest(host) {
+    haptic();
+    const res = await apiJson("/jobs.aspx?rmm_queue=1", {
+        method: "POST",
+        body: { op: "audit", host: host, action: "support_resolved", packageId: "-" }
+    });
+    if (res && res.status === "ok") {
+        showToast("✔ Hilfe-Anfrage von " + host + " abgeschlossen");
+        refreshAllData(false);
+    }
+}
+
+async function ackZabbixAlert(key, all) {
+    haptic();
+    const payload = all ? { all: "1" } : { key: key };
+    const res = await apiJson("/register.aspx?zabbix_ack=1", { method: "POST", body: payload });
+    if (res && res.status === "ok") {
+        showToast("✔ Zabbix-Alarm quittiert");
+        refreshAllData(false);
+    }
+}
+
+async function handleQuarantine(op, host) {
+    haptic();
+    if (op === "reject_host" && !confirm("Gerät " + host + " wirklich dauerhaft auf die Blacklist setzen?")) return;
+    const res = await apiJson("/register.aspx?security_action=1", {
+        method: "POST",
+        body: { op: op, host: host }
+    });
+    if (res && res.status === "ok") {
+        showToast(res.message || "Quarantäne-Aktion ausgeführt");
+        refreshAllData(false);
+    }
+}
+
+// ==================== EMBEDDED RUSTDESK ====================
+function startEmbeddedRemote(host, rdId) {
+    haptic();
+    closeHostSheet();
+    if (window.RmmBridge && RmmBridge.openEmbeddedRustDesk) {
+        RmmBridge.openEmbeddedRustDesk(host, rdId || "");
+    } else {
+        window.open("/jobs.aspx?rdconnect=1&host=" + encodeURIComponent(host) + "&id=" + encodeURIComponent(rdId || ""), "_blank");
+    }
+}
+
+function startNativeRemote(host, rdId) {
+    haptic();
+    if (window.RmmBridge && RmmBridge.openNativeRustDesk) {
+        RmmBridge.openNativeRustDesk(host, rdId || "");
+    }
+}
+
+function renderRemoteTab() {
+    const activeBox = document.getElementById("active-remote-banner");
+    if (nativeInfo.activeRemoteHost) {
+        activeBox.innerHTML = '<div class="card" style="border-color:var(--ok);background:rgba(20,83,45,0.32);">'
+            + '<div style="display:flex;justify-content:space-between;align-items:center;">'
+            + '<div style="font-weight:800;">🟢 Aktive Sitzung: ' + esc(nativeInfo.activeRemoteHost) + '</div>'
+            + '<span class="tag">' + esc(cleanRustDeskId(nativeInfo.activeRemoteId) || "Bridge") + '</span></div>'
+            + '<div class="btn-row">'
+            + '<button type="button" class="act-btn success" data-act="restore-remote">⛶ Sitzung einblenden</button>'
+            + '<button type="button" class="act-btn danger" data-act="disc-remote">✕ Trennen</button>'
+            + '</div></div>';
+    } else {
+        activeBox.innerHTML = "";
+    }
+
+    renderRemoteCandidates();
+
+    const recBox = document.getElementById("recent-remotes-list");
+    const rec = Array.isArray(nativeInfo.recentRemotes) ? nativeInfo.recentRemotes : [];
+    if (rec.length === 0) {
+        recBox.innerHTML = '<div class="empty-box">Noch keine letzten Fernwartungs-Sitzungen auf diesem Gerät.</div>';
+    } else {
+        recBox.innerHTML = rec.map(r => {
+            const h = esc(r.host || "");
+            const id = esc(cleanRustDeskId(r.id));
+            return '<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">'
+                + '<div><div style="font-weight:800;font-size:0.86rem;">🖥️ ' + h + '</div>'
+                + '<div style="font-size:0.71rem;color:var(--muted);">RustDesk ID: ' + (id || "-") + '</div></div>'
+                + '<div style="display:flex;gap:6px;">'
+                + '<button type="button" class="act-btn primary" data-act="emb-remote" data-host="' + h + '" data-rd="' + id + '">In-App</button>'
+                + '<button type="button" class="act-btn" data-act="nat-remote" data-host="' + h + '" data-rd="' + id + '">↗ App</button>'
+                + '</div></div>';
+        }).join("");
+    }
+}
+
+function renderRemoteCandidates() {
+    const q = (document.getElementById("remote-search").value || "").trim().toLowerCase();
+    const list = allClients.filter(c => {
+        const rd = cleanRustDeskId(c.rustdeskId);
+        if (!rd) return false;
+        if (!q) return isHostOnline(c);
+        return [c.host, c.location, rd, (c.sysinfo && c.sysinfo.user) || ""].join(" ").toLowerCase().indexOf(q) >= 0;
+    }).slice(0, 25);
+
+    const box = document.getElementById("remote-candidates-list");
+    if (list.length === 0) {
+        box.innerHTML = '<div class="empty-box">Keine Online-Hosts mit RustDesk-ID für diesen Suchbegriff.</div>';
+        return;
+    }
+    box.innerHTML = list.map(c => {
+        const h = esc(c.host || "");
+        const rd = esc(cleanRustDeskId(c.rustdeskId));
+        const on = isHostOnline(c);
+        return '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 4px;border-bottom:1px solid rgba(148,163,184,0.1);gap:8px;">'
+            + '<div style="min-width:0;"><div style="font-weight:700;font-size:0.83rem;display:flex;align-items:center;gap:6px;"><span class="status-dot ' + (on ? 'on' : 'off') + '"></span>' + h + '</div>'
+            + '<div style="font-size:0.7rem;color:var(--muted);">📍 ' + esc(c.location || "-") + ' • ID ' + rd + '</div></div>'
+            + '<button type="button" class="mini-btn" data-act="emb-remote" data-host="' + h + '" data-rd="' + rd + '">🖥️ Verbinden</button>'
+            + '</div>';
+    }).join("");
+}
+
+// ==================== LIVE TERMINAL ====================
+function populateTerminalHosts() {
+    const sel = document.getElementById("term-host-select");
+    const prev = sel.value;
+    const candidates = allClients.filter(c => {
+        const k = getHostKind(c);
+        return (k === "linux" || k === "synology");
+    }).sort((a, b) => {
+        const oa = isHostOnline(a) ? 1 : 0;
+        const ob = isHostOnline(b) ? 1 : 0;
+        if (oa !== ob) return ob - oa;
+        return String(a.host || "").localeCompare(String(b.host || ""));
+    });
+
+    sel.innerHTML = candidates.map(c => {
+        const on = isHostOnline(c);
+        const k = getHostKind(c);
+        const ico = k === "synology" ? "🗄️" : "🐧";
+        return '<option value="' + esc(c.host) + '">' + (on ? "🟢 " : "⚪ ") + ico + " " + esc(c.host) + " (" + esc(c.location || "-") + ')</option>';
+    }).join("");
+    if (prev && candidates.some(c => c.host === prev)) sel.value = prev;
+}
+
+function openTerminalForHost(host) {
+    closeHostSheet();
+    switchTab("terminal");
+    const sel = document.getElementById("term-host-select");
+    sel.value = host;
+    if (termSessionId && termHost !== host) {
+        closeTerminalSession().then(() => openTerminalSession(host));
+    } else if (!termSessionId) {
+        openTerminalSession(host);
+    }
+}
+
+function toggleTerminalConnection() {
+    if (termSessionId) {
+        closeTerminalSession();
+    } else {
+        const h = document.getElementById("term-host-select").value;
+        if (h) openTerminalSession(h);
+    }
+}
+
+function stripAnsi(str) {
+    return String(str || "")
+        .replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "")
+        .replace(/\x1b\][^\x07]*\x07/g, "")
+        .replace(/\r/g, "");
+}
+
+function b64EncodeUtf8(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+}
+
+function b64DecodeUtf8(b64) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+}
+
+async function openTerminalSession(host) {
+    haptic();
+    const screen = document.getElementById("term-output");
+    const badge = document.getElementById("term-status-badge");
+    const btn = document.getElementById("btn-term-connect");
+    screen.textContent = "Verbinde Live-Shell zu " + host + " (warte auf Agent-Handshake)...\n";
+    badge.textContent = "Verbinde...";
+    badge.className = "tag warn";
+
+    const res = await apiJson("/jobs.aspx?term_open=1", {
+        method: "POST",
+        body: { host: host, cols: 92, rows: 28 }
+    });
+    if (!res || res.status !== "ok" || !res.sessionId) {
+        screen.textContent += "❌ Fehler: " + ((res && res.message) || "Konnte Terminal-Sitzung nicht starten.") + "\n";
+        badge.textContent = "Fehler";
+        badge.className = "tag err";
+        return;
+    }
+    termSessionId = res.sessionId;
+    termToken = res.termToken;
+    termHost = host;
+    btn.textContent = "⏹ Trennen";
+    btn.className = "act-btn danger";
+    pollTerminalIo("");
+}
+
+async function pollTerminalIo(inputStr) {
+    if (!termSessionId) return;
+    if (termPollTimer) { clearTimeout(termPollTimer); termPollTimer = null; }
+    try {
+        const res = await apiJson("/jobs.aspx?term_io=1", {
+            method: "POST",
+            body: {
+                sessionId: termSessionId,
+                termToken: termToken,
+                inB64: inputStr ? b64EncodeUtf8(inputStr) : "",
+                cols: 92,
+                rows: 28
+            }
+        });
+        const badge = document.getElementById("term-status-badge");
+        const screen = document.getElementById("term-output");
+        if (!res || res.status === "closed") {
+            badge.textContent = "Beendet";
+            badge.className = "tag";
+            if (res && res.outB64) screen.textContent += stripAnsi(b64DecodeUtf8(res.outB64));
+            screen.textContent += "\n[Sitzung geschlossen" + (res && res.reason ? (": " + res.reason) : "") + "]\n";
+            screen.scrollTop = screen.scrollHeight;
+            resetTerminalUiState();
+            return;
+        }
+        if (res.status === "connected") {
+            badge.textContent = "🟢 " + termHost;
+            badge.className = "tag win";
+        } else {
+            badge.textContent = "⏳ Warte auf Agent...";
+            badge.className = "tag warn";
+        }
+        if (res.outB64) {
+            screen.textContent += stripAnsi(b64DecodeUtf8(res.outB64));
+            if (screen.textContent.length > 48000) {
+                screen.textContent = screen.textContent.slice(-36000);
+            }
+            screen.scrollTop = screen.scrollHeight;
+        }
+    } catch (e) {}
+    if (termSessionId) {
+        termPollTimer = setTimeout(() => pollTerminalIo(""), 650);
+    }
+}
+
+function sendTermRaw(rawChars) {
+    haptic();
+    if (!termSessionId) { showToast("Bitte zuerst Terminal verbinden"); return; }
+    pollTerminalIo(rawChars);
+}
+
+function appendTermInput(txt) {
+    const inp = document.getElementById("term-cmd-input");
+    inp.value = (inp.value || "") + txt;
+    inp.focus();
+}
+
+function submitTermLine(ev) {
+    ev.preventDefault();
+    const inp = document.getElementById("term-cmd-input");
+    const cmd = inp.value || "";
+    inp.value = "";
+    sendTermRaw(cmd + "\n");
+}
+
+async function closeTerminalSession() {
+    if (!termSessionId) return;
+    const sid = termSessionId, tok = termToken;
+    resetTerminalUiState();
+    await apiJson("/jobs.aspx?term_close=1", {
+        method: "POST",
+        body: { sessionId: sid, termToken: tok }
+    }).catch(() => null);
+    document.getElementById("term-status-badge").textContent = "Getrennt";
+    document.getElementById("term-status-badge").className = "tag";
+}
+
+function resetTerminalUiState() {
+    termSessionId = "";
+    termToken = "";
+    if (termPollTimer) { clearTimeout(termPollTimer); termPollTimer = null; }
+    const btn = document.getElementById("btn-term-connect");
+    btn.textContent = "▶ Start";
+    btn.className = "act-btn primary";
+}
+
+// ==================== STANDORT-GENERATOR, PATCH TUESDAY & GPO ====================
+function getLinuxSubKind(c) {
+    const si = (c && typeof c.sysinfo === "object" && c.sysinfo) ? c.sysinfo : {};
+    const lk = String(si.linuxKind || "").trim().toLowerCase();
+    if (lk) return lk;
+    const os = String(si.os || "");
+    if (/^dsm\b|synology/i.test(os)) return "synology";
+    if (/^pve\b|proxmox/i.test(os)) return "pve";
+    if (/\blxc\b/i.test(os)) return "lxc";
+    return getHostKind(c) === "linux" ? "vm" : "";
+}
+
+function isWindowsServerHost(c) {
+    if (getHostKind(c) !== "windows") return false;
+    const si = (c && typeof c.sysinfo === "object" && c.sysinfo) ? c.sysinfo : {};
+    if (parseTruthyRmmFlag(si.isServer)) return true;
+    const osU = String(si.os || "").toUpperCase();
+    if (osU.indexOf("SRV") >= 0 || osU.indexOf("SERVER") >= 0) return true;
+    const hU = String(c.host || "").toUpperCase();
+    return hU.indexOf("SRV") >= 0 || hU.indexOf("SERVER") >= 0;
+}
+
+function clientHasInstalledPkg(c, pkgLower) {
+    if (!c || !pkgLower) return false;
+    const pkgs = Array.isArray(c.packages) ? c.packages : (Array.isArray(c.installedPackages) ? c.installedPackages : []);
+    return pkgs.some(p => p && String(p.id || p.packageId || "").trim().toLowerCase() === pkgLower);
+}
+
+function hostHasActiveJobFor(hostUpper, pkgIdLower) {
+    return activeJobs.some(j => {
+        if (!j) return false;
+        const st = String(j.status || "").toLowerCase();
+        if (st !== "pending" && st !== "in_progress") return false;
+        if (String(j.host || "").trim().toUpperCase() !== hostUpper) return false;
+        return !pkgIdLower || String(j.packageId || "").trim().toLowerCase() === pkgIdLower;
+    });
+}
+
+function rebuildKnownRepoPackageList() {
+    const set = new Set(Object.keys(repoVersionMap));
+    allClients.forEach(c => {
+        const pkgs = Array.isArray(c.packages) ? c.packages : [];
+        pkgs.forEach(p => {
+            const id = p && String(p.id || "").trim().toLowerCase();
+            if (id) set.add(id);
+        });
+    });
+    allRepoPackageIds = Array.from(set).sort((a, b) => a.localeCompare(b, "de"));
+    const badge = document.getElementById("gen-repo-count-badge");
+    if (badge && allRepoPackageIds.length > 0) {
+        badge.textContent = allRepoPackageIds.length + " Pakete";
+    }
+}
+
+async function ensureRepoCatalogLoaded() {
+    if (catalogLoaded || catalogLoading) return;
+    catalogLoading = true;
+    try {
+        const cat = await apiJson("/catalog.json");
+        if (Array.isArray(cat)) {
+            cat.forEach(item => {
+                if (!item) return;
+                const id = String(item.id || item.Id || "").trim().toLowerCase();
+                const ver = String(item.version || item.Version || "").trim();
+                if (id && !repoVersionMap[id]) {
+                    repoVersionMap[id] = ver;
+                }
+            });
+            catalogLoaded = true;
+            rebuildKnownRepoPackageList();
+        }
+    } catch (e) {
+    } finally {
+        catalogLoading = false;
+    }
+}
+
+function buildUnifiedSitesDirectory() {
+    const map = new Map();
+    locationsRules.forEach(r => {
+        const sk = String(r.siteKey || "").trim();
+        if (!sk || sk.toUpperCase() === "__BLACKLIST__") return;
+        map.set(sk.toLowerCase(), {
+            siteKey: sk,
+            name: String(r.name || sk).trim(),
+            rule: r,
+            clients: []
+        });
+    });
+
+    allClients.forEach(c => {
+        const sk = String(c.siteKey || "").trim();
+        const locName = String(c.location || sk || "Unzugeordnet").trim();
+        const keyLow = (sk || ("name:" + locName)).toLowerCase();
+        if (!map.has(keyLow)) {
+            let byName = null;
+            for (const entry of map.values()) {
+                if (entry.name.toLowerCase() === locName.toLowerCase()) {
+                    byName = entry;
+                    break;
+                }
+            }
+            if (byName) {
+                byName.clients.push(c);
+                return;
+            }
+            map.set(keyLow, {
+                siteKey: sk,
+                name: locName,
+                rule: null,
+                clients: [c]
+            });
+        } else {
+            map.get(keyLow).clients.push(c);
+        }
+    });
+
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, "de"));
+}
+
+function populateGeneratorSitesDropdown() {
+    const sel = document.getElementById("gen-site-select");
+    if (!sel) return;
+    const prevVal = sel.value || "ALL";
+    const sites = buildUnifiedSitesDirectory();
+    const totalOnline = allClients.filter(isHostOnline).length;
+
+    let html = '<option value="ALL" data-skey="" data-sname="ALLE Standorte">🌐 ALLE Standorte (' + totalOnline + '/' + allClients.length + ' Online)</option>';
+    sites.forEach(s => {
+        const onCnt = s.clients.filter(isHostOnline).length;
+        const val = s.siteKey ? ("SK:" + s.siteKey) : ("LOC:" + s.name);
+        html += '<option value="' + esc(val) + '" data-skey="' + esc(s.siteKey) + '" data-sname="' + esc(s.name) + '">📍 '
+            + esc(s.name) + ' (' + onCnt + '/' + s.clients.length + ' Online)</option>';
+    });
+    sel.innerHTML = html;
+    if (prevVal && Array.from(sel.options).some(o => o.value === prevVal)) {
+        sel.value = prevVal;
+    }
+}
+
+function getSelectedGenSite() {
+    const sel = document.getElementById("gen-site-select");
+    if (!sel || !sel.options.length || sel.value === "ALL") {
+        return { isAll: true, siteKey: "", name: "ALLE Standorte" };
+    }
+    const opt = sel.options[sel.selectedIndex];
+    return {
+        isAll: false,
+        siteKey: opt ? (opt.getAttribute("data-skey") || "") : "",
+        name: opt ? (opt.getAttribute("data-sname") || sel.value) : sel.value
+    };
+}
+
+function getClientsForSelectedGenSite() {
+    const info = getSelectedGenSite();
+    if (info.isAll) return allClients;
+    const skLow = info.siteKey.toLowerCase();
+    const nmLow = info.name.toLowerCase();
+    return allClients.filter(c => {
+        if (skLow && String(c.siteKey || "").trim().toLowerCase() === skLow) return true;
+        return String(c.location || "").trim().toLowerCase() === nmLow;
+    });
+}
+
+function switchGenSubTab(sub) {
+    haptic();
+    activeGenSubTab = sub;
+    ["actions", "sites", "rollout"].forEach(k => {
+        const btn = document.getElementById("gen-subbtn-" + k);
+        const pane = document.getElementById("gen-subpane-" + k);
+        if (btn) btn.classList.toggle("active", k === sub);
+        if (pane) pane.style.display = (k === sub) ? "block" : "none";
+    });
+    renderGeneratorAll();
+}
+
+function onGenSiteChanged() {
+    haptic();
+    syncLocationEditorWithSelectedSite();
+    renderGeneratorAll();
+}
+
+function onGenActionSelectChange() {
+    const act = document.getElementById("gen-action-select").value;
+    const wrap = document.getElementById("gen-pkg-wrap");
+    if (act === "install_single_pkg" || act === "uninstall_single_pkg" || act === "syno_pkg_upgrade_all") {
+        if (act === "install_single_pkg" || act === "uninstall_single_pkg") {
+            wrap.style.display = "block";
+            ensureRepoCatalogLoaded();
+        } else {
+            wrap.style.display = "none";
+        }
+    } else {
+        wrap.style.display = "none";
+        selectedGenPackage = "";
+        const inp = document.getElementById("gen-pkg-input");
+        if (inp) inp.value = "";
+        const sug = document.getElementById("gen-pkg-suggest");
+        if (sug) sug.style.display = "none";
+    }
+    updateGenPreview();
+}
+
+function onGenPkgInput(raw) {
+    ensureRepoCatalogLoaded();
+    const q = String(raw || "").trim();
+    selectedGenPackage = q;
+    const box = document.getElementById("gen-pkg-suggest");
+    if (!q) {
+        box.style.display = "none";
+        box.innerHTML = "";
+        updateGenPreview();
+        return;
+    }
+    const qLow = q.toLowerCase();
+    const matches = allRepoPackageIds.filter(p => p.indexOf(qLow) >= 0).slice(0, 18);
+    if (matches.length === 0) {
+        box.innerHTML = '<div class="pkg-suggest-item" data-act="pick-gen-pkg" data-pkg="' + esc(q) + '"><span>Freitext / APT / SPK: <strong>' + esc(q) + '</strong></span><span class="tag">Direkt</span></div>';
+    } else {
+        box.innerHTML = matches.map(m => {
+            const ver = repoVersionMap[m] || "";
+            return '<div class="pkg-suggest-item" data-act="pick-gen-pkg" data-pkg="' + esc(m) + '"><strong>' + esc(m) + '</strong>'
+                + (ver ? ('<span class="tag">' + esc(ver) + '</span>') : '') + '</div>';
+        }).join("");
+    }
+    box.style.display = "block";
+    updateGenPreview();
+}
+
+function selectMobileGenPkg(pkg) {
+    haptic();
+    selectedGenPackage = pkg;
+    const inp = document.getElementById("gen-pkg-input");
+    if (inp) inp.value = pkg;
+    const box = document.getElementById("gen-pkg-suggest");
+    if (box) box.style.display = "none";
+    updateGenPreview();
+}
+
+function getGeneratorMatchedOnlineClients() {
+    const pool = getClientsForSelectedGenSite().filter(isHostOnline);
+    const targetType = (document.getElementById("gen-target-select") || {}).value || "both";
+    const actionType = (document.getElementById("gen-action-select") || {}).value || "winupdate_search";
+
+    return pool.filter(c => {
+        const kind = getHostKind(c);
+        const isLin = (kind === "linux" || kind === "synology");
+        const linSub = getLinuxSubKind(c);
+        const isSrv = isWindowsServerHost(c);
+
+        if (targetType === "win_all" && kind !== "windows") return false;
+        if (targetType === "clients" && (kind !== "windows" || isSrv)) return false;
+        if (targetType === "servers" && (kind !== "windows" || !isSrv)) return false;
+        if (targetType === "win_hyperv" && !isHyperVHost(c)) return false;
+        if (targetType === "updates_pending" && getPendingUpdatesCount(c) <= 0) return false;
+        if (targetType === "reboot_pending" && !isRebootRequired(c)) return false;
+        if (targetType === "linux_all" && kind !== "linux") return false;
+        if (targetType === "linux_lxc" && linSub !== "lxc") return false;
+        if (targetType === "linux_vm_phys" && (kind !== "linux" || linSub === "lxc" || linSub === "pve")) return false;
+        if (targetType === "linux_pve" && linSub !== "pve") return false;
+        if (targetType === "synology_all" && kind !== "synology") return false;
+
+        if ((actionType === "syno_pkg_upgrade_all" || actionType === "syno_dsm_upgrade") && kind !== "synology") {
+            return false;
+        }
+        if (actionType === "install_missing_pswu") {
+            if (kind !== "windows") return false;
+            if (clientHasInstalledPkg(c, "pswindowsupdate")) return false;
+        }
+        if (actionType === "winupdate_reboot" && ((isLin && (linSub === "pve" || kind === "synology")) || isHyperVHost(c))
+            && targetType !== "linux_pve" && targetType !== "synology_all" && targetType !== "win_hyperv") {
+            return false; // Schutz fuer Hyper-V, Proxmox VE Hypervisoren & Synology NAS bei Sammel-Neustart
+        }
+        if (kind === "windows" && actionType === "uninstall_single_pkg" && selectedGenPackage) {
+            if (!clientHasInstalledPkg(c, selectedGenPackage.toLowerCase())) return false;
+        }
+        return true;
+    });
+}
+
+function toggleGenHostsPreview() {
+    haptic();
+    genHostsPreviewOpen = !genHostsPreviewOpen;
+    updateGenPreview();
+}
+
+function updateGenPreview() {
+    const box = document.getElementById("gen-preview-box");
+    const hostsBox = document.getElementById("gen-preview-hosts");
+    const ptBadge = document.getElementById("pt-scope-badge");
+    if (!box) return;
+
+    const siteInfo = getSelectedGenSite();
+    if (ptBadge) ptBadge.textContent = siteInfo.isAll ? "🌐 Flottenweit" : ("📍 " + siteInfo.name);
+
+    const matched = getGeneratorMatchedOnlineClients();
+    let winCli = 0, winSrv = 0, linCnt = 0, synoCnt = 0, updCnt = 0, rebCnt = 0;
+    matched.forEach(c => {
+        const k = getHostKind(c);
+        if (k === "synology") synoCnt++;
+        else if (k === "linux") linCnt++;
+        else if (isWindowsServerHost(c)) winSrv++;
+        else winCli++;
+        if (getPendingUpdatesCount(c) > 0) updCnt++;
+        if (isRebootRequired(c)) rebCnt++;
+    });
+
+    if (matched.length === 0) {
+        box.style.borderColor = "rgba(244,63,94,0.4)";
+        box.style.color = "#fda4af";
+        box.textContent = "⚠️ Aktuell 0 passende Online-Systeme in dieser Auswahl.";
+    } else {
+        box.style.borderColor = "rgba(1,160,226,0.38)";
+        box.style.color = "#b0e2f6";
+        const parts = [];
+        if (winCli) parts.push(winCli + "× Win-Client");
+        if (winSrv) parts.push(winSrv + "× Win-Server");
+        if (linCnt) parts.push(linCnt + "× Linux/PVE/LXC");
+        if (synoCnt) parts.push(synoCnt + "× Synology");
+        box.textContent = "🎯 Trifft auf " + matched.length + " Online-System(e) zu (" + parts.join(", ")
+            + ") • " + updCnt + " mit Updates • " + rebCnt + " mit Reboot pendent.";
+    }
+
+    if (hostsBox) {
+        if (genHostsPreviewOpen && matched.length > 0) {
+            hostsBox.style.display = "block";
+            hostsBox.innerHTML = matched.slice(0, 120).map(c => {
+                const rb = isRebootRequired(c) ? " 🔄" : "";
+                const up = getPendingUpdatesCount(c);
+                return '<span class="tag" style="display:inline-block;margin:2px;">' + esc(c.host) + (up ? (" 📦" + up) : "") + rb + '</span>';
+            }).join(" ") + (matched.length > 120 ? (' <span class="tag">+' + (matched.length - 120) + ' weitere</span>') : "");
+        } else {
+            hostsBox.style.display = "none";
+        }
+    }
+}
+
+async function queueBatchJobsMobile(jobItems, labelSummary) {
+    const items = Array.isArray(jobItems) ? jobItems : [];
+    if (items.length === 0) {
+        showToast("⚠️ Keine offenen Ziel-Systeme für diesen Auftrag");
+        return 0;
+    }
+    const btn = document.getElementById("btn-gen-execute");
+    const origTxt = btn ? btn.textContent : "";
+    let acceptedTotal = 0;
+    const chunkSize = 80;
+
+    try {
+        for (let offset = 0; offset < items.length; offset += chunkSize) {
+            const chunk = items.slice(offset, offset + chunkSize);
+            if (btn) btn.textContent = "⏳ Sende " + Math.min(offset + chunk.length, items.length) + " / " + items.length + "...";
+            let res = await apiJson("/register.aspx?rmm_queue=1&t=" + Date.now(), {
+                method: "POST",
+                body: { op: "batch_create", jobs: chunk }
+            }).catch(() => null);
+            if (!res || res.status === "error") {
+                res = await apiJson("/jobs.aspx?rmm_queue=1&t=" + Date.now(), {
+                    method: "POST",
+                    body: { op: "batch_create", jobs: chunk }
+                }).catch(() => null);
+            }
+            if (res && res.status !== "error") {
+                acceptedTotal += (typeof res.accepted === "number") ? res.accepted : chunk.length;
+            }
+        }
+    } finally {
+        if (btn && origTxt) btn.textContent = origTxt;
+    }
+
+    if (acceptedTotal > 0) {
+        showToast("✅ " + acceptedTotal + " Auftrag/Aufträge eingereiht (" + labelSummary + ")");
+        setTimeout(() => refreshAllData(false), 650);
+    } else {
+        showToast("❌ Aufträge konnten nicht eingereiht werden");
+    }
+    return acceptedTotal;
+}
+
+function isValidDirectPkgName(raw) {
+    const s = String(raw || "").trim();
+    if (!s || s.length > 120) return false;
+    if (s.toLowerCase().indexOf("migrate-") === 0) return false;
+    return /^[A-Za-z0-9][A-Za-z0-9.+_\-]*$/.test(s);
+}
+
+async function executeMobileGeneratorAction() {
+    haptic();
+    const siteInfo = getSelectedGenSite();
+    const actionType = document.getElementById("gen-action-select").value;
+    const pkgVal = String((document.getElementById("gen-pkg-input") || {}).value || selectedGenPackage || "").trim();
+
+    if (actionType === "install_single_pkg" || actionType === "uninstall_single_pkg") {
+        if (!isValidDirectPkgName(pkgVal)) {
+            showToast("⚠️ Bitte gültigen Paketnamen wählen oder eingeben");
+            return;
+        }
+    }
+
+    const matched = getGeneratorMatchedOnlineClients();
+    if (matched.length === 0) {
+        showToast("⚠️ Keine passenden Online-Systeme gefunden");
+        return;
+    }
+
+    const scopeText = siteInfo.isAll ? "FLOTTENWEIT (alle Standorte)" : ("am Standort '" + siteInfo.name + "'");
+    if (actionType === "winupdate_reboot") {
+        const pveCnt = matched.filter(c => getLinuxSubKind(c) === "pve").length;
+        const msg = pveCnt > 0
+            ? ("⚠️ ACHTUNG: Auswahl enthält " + pveCnt + " Proxmox VE Hypervisor(en)!\nJetzt wirklich System-Neustart für " + matched.length + " Online-System(e) " + scopeText + " auslösen?")
+            : ("🔄 Jetzt wirklich System-Neustart für " + matched.length + " Online-System(e) " + scopeText + " einreihen?");
+        if (!confirm(msg)) return;
+    } else if (actionType === "syno_dsm_upgrade") {
+        if (!confirm("🛡️ Vollständiges Synology DSM-OS-Upgrade (inkl. RAID/md0 Pre-Flight & automatischem NAS-Neustart) auf " + matched.length + " Synology-NAS " + scopeText + " starten?")) return;
+    } else if (actionType === "uninstall_single_pkg") {
+        if (!confirm("🗑️ Paket '" + pkgVal + "' wirklich von " + matched.length + " Online-System(en) " + scopeText + " deinstallieren?")) return;
+    } else if (matched.length >= 5 || siteInfo.isAll) {
+        if (!confirm("🚀 Aktion '" + actionType + "' jetzt für " + matched.length + " Online-System(e) " + scopeText + " einreihen?")) return;
+    }
+
+    const kioskVerWin = repoVersionMap["crmm-agent"] || "";
+    const batch = [];
+    matched.forEach(c => {
+        const h = c.host;
+        const kind = getHostKind(c);
+        const isLin = (kind === "linux" || kind === "synology");
+        if (actionType === "search_and_install") {
+            batch.push({ host: h, packageId: "winupdate_search", action: "kbinstall", version: "" });
+            batch.push({ host: h, packageId: "winupdate_install", action: "kbinstall", version: "" });
+        } else if (actionType === "upgrade_all") {
+            if (isLin) batch.push({ host: h, packageId: "winupdate_install", action: "kbinstall", version: "" });
+            else batch.push({ host: h, packageId: "all", action: "upgrade", version: "" });
+        } else if (actionType === "upgrade_kiosk") {
+            batch.push({ host: h, packageId: "crmm-agent", action: "upgrade", version: isLin ? "" : kioskVerWin });
+        } else if (actionType === "install_missing_pswu") {
+            batch.push({ host: h, packageId: "pswindowsupdate", action: "install", version: "" });
+        } else if (actionType === "cve_scan") {
+            batch.push({ host: h, packageId: "cve_scan", action: "cvescan", version: "" });
+        } else if (actionType === "install_single_pkg") {
+            batch.push({ host: h, packageId: pkgVal, action: "install", version: "" });
+        } else if (actionType === "uninstall_single_pkg") {
+            batch.push({ host: h, packageId: pkgVal, action: "uninstall", version: "" });
+        } else {
+            batch.push({ host: h, packageId: actionType, action: "kbinstall", version: "" });
+        }
+    });
+
+    await queueBatchJobsMobile(batch, siteInfo.name);
+}
+
+async function quickPatchTuesday(mode) {
+    haptic();
+    const siteInfo = getSelectedGenSite();
+    const onlinePool = getClientsForSelectedGenSite().filter(isHostOnline);
+    const scopeLbl = siteInfo.isAll ? "Flottenweit" : siteInfo.name;
+    const kioskVerWin = repoVersionMap["crmm-agent"] || "";
+
+    let targets = [];
+    let buildJob = null;
+    let promptText = "";
+
+    if (mode === "search-all") {
+        targets = onlinePool.filter(c => !hostHasActiveJobFor(String(c.host || "").toUpperCase(), "winupdate_search"));
+        buildJob = c => ({ host: c.host, packageId: "winupdate_search", action: "kbinstall", version: "" });
+        promptText = "🔍 Auf " + targets.length + " Online-System(en) (" + scopeLbl + ") nach Updates suchen?";
+    } else if (mode === "install-clients") {
+        targets = onlinePool.filter(c => getHostKind(c) === "windows" && !isWindowsServerHost(c) && !hostHasActiveJobFor(String(c.host || "").toUpperCase(), "winupdate_install"));
+        buildJob = c => ({ host: c.host, packageId: "winupdate_install", action: "kbinstall", version: "" });
+        promptText = "💻 Windows-Updates auf " + targets.length + " Online-Windows-Clients (" + scopeLbl + ") installieren (ohne automatischen Reboot)?";
+    } else if (mode === "install-servers") {
+        targets = onlinePool.filter(c => isWindowsServerHost(c) && !hostHasActiveJobFor(String(c.host || "").toUpperCase(), "winupdate_install"));
+        buildJob = c => ({ host: c.host, packageId: "winupdate_install", action: "kbinstall", version: "" });
+        promptText = "🛡️ Windows-Updates auf " + targets.length + " Online-Windows-Servern (" + scopeLbl + ") installieren (ohne automatischen Reboot)?";
+    } else if (mode === "install-linux") {
+        targets = onlinePool.filter(c => getHostKind(c) === "linux" && !hostHasActiveJobFor(String(c.host || "").toUpperCase(), "winupdate_install"));
+        buildJob = c => ({ host: c.host, packageId: "winupdate_install", action: "kbinstall", version: "" });
+        promptText = "🐧 APT Dist-Upgrade auf " + targets.length + " Online-Linux/LXC/PVE-System(en) (" + scopeLbl + ") installieren?";
+    } else if (mode === "install-synology") {
+        targets = onlinePool.filter(c => getHostKind(c) === "synology" && !hostHasActiveJobFor(String(c.host || "").toUpperCase(), "winupdate_install"));
+        buildJob = c => ({ host: c.host, packageId: "winupdate_install", action: "kbinstall", version: "" });
+        promptText = "🗄️ Synology Paket-Updates + Security-Smallfix auf " + targets.length + " Online-NAS (" + scopeLbl + ") installieren?";
+    } else if (mode === "upgrade-packages") {
+        targets = onlinePool.filter(c => getHostKind(c) === "windows" && !hostHasActiveJobFor(String(c.host || "").toUpperCase(), "all"));
+        buildJob = c => ({ host: c.host, packageId: "all", action: "upgrade", version: "" });
+        promptText = "🚀 Chocolatey 'Upgrade All' auf " + targets.length + " Online-Windows-System(en) (" + scopeLbl + ") starten?";
+    } else if (mode === "reboot-clients-due") {
+        targets = onlinePool.filter(c => getHostKind(c) === "windows" && !isWindowsServerHost(c) && isRebootRequired(c) && !hostHasActiveJobFor(String(c.host || "").toUpperCase(), "winupdate_reboot"));
+        buildJob = c => ({ host: c.host, packageId: "winupdate_reboot", action: "kbinstall", version: "" });
+        promptText = "🔄 Kontrollierten Neustart für " + targets.length + " neustartpflichtige Windows-Clients (" + scopeLbl + ") auslösen?";
+    } else if (mode === "reboot-servers-due") {
+        targets = onlinePool.filter(c => isWindowsServerHost(c) && isRebootRequired(c) && !hostHasActiveJobFor(String(c.host || "").toUpperCase(), "winupdate_reboot"));
+        buildJob = c => ({ host: c.host, packageId: "winupdate_reboot", action: "kbinstall", version: "" });
+        promptText = "⚠️ Kontrollierten Neustart für " + targets.length + " neustartpflichtige Windows-SERVER (" + scopeLbl + ") jetzt auslösen?";
+    } else if (mode === "reboot-linux") {
+        targets = onlinePool.filter(c => getHostKind(c) === "linux" && getLinuxSubKind(c) !== "pve" && isRebootRequired(c) && !hostHasActiveJobFor(String(c.host || "").toUpperCase(), "winupdate_reboot"));
+        buildJob = c => ({ host: c.host, packageId: "winupdate_reboot", action: "kbinstall", version: "" });
+        promptText = "🔄 Neustart für " + targets.length + " neustartpflichtige Linux/LXC-System(e) (" + scopeLbl + ", PVE geschützt) auslösen?";
+    } else if (mode === "upgrade-agents") {
+        targets = onlinePool.filter(c => !hostHasActiveJobFor(String(c.host || "").toUpperCase(), "crmm-agent"));
+        buildJob = c => ({ host: c.host, packageId: "crmm-agent", action: "upgrade", version: getHostKind(c) === "windows" ? kioskVerWin : "" });
+        promptText = "⚡ RMM-Agent / Kiosk auf " + targets.length + " Online-System(en) (" + scopeLbl + ") aktualisieren?";
+    }
+
+    if (targets.length === 0) {
+        showToast("✅ Aktuell 0 fällige Online-Systeme für diese Aktion (" + scopeLbl + ")");
+        return;
+    }
+    if (!confirm(promptText)) return;
+    await queueBatchJobsMobile(targets.map(buildJob), scopeLbl);
+}
+
+function updateMobileRolloutCommands() {
+    const info = getSelectedGenSite();
+    const hint = document.getElementById("gen-rollout-hint");
+    const skQuery = (!info.isAll && info.siteKey) ? ("&siteKey=" + encodeURIComponent(info.siteKey)) : "";
+    const btFlag = rmmBootstrapToken ? (' -H "X-Bootstrap-Token:' + rmmBootstrapToken + '"') : "";
+    const linuxUrl = APP_BASE_URL + "/register.aspx?linux_install=1" + skQuery;
+    const synoUrl = APP_BASE_URL + "/register.aspx?syno_install=1" + skQuery;
+
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    setVal("mgen-cmd-linux-single", 'curl -fsSL' + btFlag + ' "' + linuxUrl + '" | sudo bash');
+    setVal("mgen-cmd-linux-pvelxc", 'curl -fsSL' + btFlag + ' "' + linuxUrl + '" | sudo bash -s -- --deploy-lxc');
+    setVal("mgen-cmd-linux-lxconly", 'curl -fsSL' + btFlag + ' "' + linuxUrl + '" | sudo bash -s -- --lxc-only');
+    setVal("mgen-cmd-syno-sh", 'curl -fsSL' + btFlag + ' "' + synoUrl + '" | sh');
+    setVal("mgen-cmd-win-ps", "Set-ExecutionPolicy Bypass -Scope Process -Force; iex ((New-Object System.Net.WebClient).DownloadString('" + APP_BASE_URL + "/install-windows.ps1'))");
+
+    if (hint) {
+        if (!info.isAll && info.siteKey) {
+            hint.style.color = "#34d399";
+            hint.textContent = "📌 Standort-Fixierung aktiv: Neue Linux-, Proxmox-, LXC- und Synology-Systeme werden direkt fest '" + info.name + "' (" + info.siteKey + ") zugewiesen.";
+        } else {
+            hint.style.color = "#94a3b8";
+            hint.textContent = "ℹ️ Automatische Standort-Zuordnung via WAN-IP / Hostname-Präfix (wähle oben einen konkreten Standort für feste Standort-Fixierung).";
+        }
+    }
+}
+
+function copyMobileRolloutCmd(inputId, label) {
+    haptic();
+    const el = document.getElementById(inputId);
+    if (!el || !el.value) return;
+    if (window.RmmBridge && RmmBridge.copyText) {
+        RmmBridge.copyText(label, el.value);
+    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(el.value).then(() => showToast("📋 Kopiert: " + label));
+    }
+}
+
+function downloadMobileSynoSpk(variant) {
+    haptic();
+    const info = getSelectedGenSite();
+    const skQuery = (!info.isAll && info.siteKey) ? ("&siteKey=" + encodeURIComponent(info.siteKey)) : "";
+    const url = APP_BASE_URL + "/register.aspx?syno_spk=" + encodeURIComponent(variant || "dsm7") + skQuery;
+    if (window.RmmBridge && RmmBridge.openExternalDownload) {
+        RmmBridge.openExternalDownload(url);
+    } else {
+        window.location.href = url;
+    }
+}
+
+function renderGpoPoliciesPanel() {
+    const info = getSelectedGenSite();
+    const box = document.getElementById("gen-gpo-list");
+    if (!box) return;
+
+    if (info.isAll || !info.siteKey) {
+        const totalPols = locationPolicies.length;
+        box.innerHTML = '<div class="empty-box" style="margin-bottom:4px;">Wähle oben einen konkreten Standort aus, um dessen Pflicht-Pakete (GPO-Prinzip) zu bearbeiten. Aktuell sind flottenweit <strong>' + totalPols + '</strong> Standort-Abhängigkeit(en) aktiv.</div>';
+        return;
+    }
+
+    const skLow = info.siteKey.toLowerCase();
+    const pols = locationPolicies.filter(p => String(p.siteKey || "").trim().toLowerCase() === skLow);
+    if (pols.length === 0) {
+        box.innerHTML = '<div class="empty-box" style="margin-bottom:4px;">Für <strong>' + esc(info.name) + '</strong> sind noch keine Pflicht-Pakete hinterlegt.</div>';
+        return;
+    }
+
+    box.innerHTML = pols.map(p => {
+        const pkg = esc(p.packageId || "");
+        const sk = esc(p.siteKey || "");
+        const scope = esc(p.targetScope || "win_clients");
+        const keep = p.keepUpdated ? ' <span class="tag win">KeepUpdated</span>' : '';
+        const extra = p.extraHosts ? ('<div style="font-size:0.69rem;color:#fed7aa;margin-top:3px;">➕ Extra-Hosts: ' + esc(p.extraHosts) + '</div>') : '';
+        const note = p.note ? ('<div style="font-size:0.69rem;color:var(--muted);margin-top:2px;">' + esc(p.note) + '</div>') : '';
+        return '<div style="padding:8px;border:1px solid var(--border);border-radius:10px;margin-bottom:6px;background:rgba(2,6,23,0.45);">'
+            + '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">'
+            + '<div><strong>📦 ' + pkg + '</strong> <span class="tag">' + scope + '</span>' + keep + '</div>'
+            + '<div style="display:flex;gap:5px;">'
+            + '<button type="button" class="mini-btn" data-act="gpo-enforce-one" data-pkg="' + pkg + '">⚡</button>'
+            + '<button type="button" class="mini-btn" style="border-color:rgba(244,63,94,0.5);color:#fecdd3;" data-act="gpo-del-one" data-skey="' + sk + '" data-pkg="' + pkg + '">🗑️</button>'
+            + '</div></div>' + extra + note + '</div>';
+    }).join("");
+}
+
+async function saveSiteDependencyPolicy() {
+    haptic();
+    const info = getSelectedGenSite();
+    if (info.isAll || !info.siteKey) {
+        showToast("⚠️ Bitte oben zuerst einen Standort mit SiteKey auswählen");
+        return;
+    }
+    const pkg = String(document.getElementById("gpo-pkg-id").value || "").trim().toLowerCase();
+    if (!isValidDirectPkgName(pkg)) {
+        showToast("⚠️ Bitte gültige Paket-ID eingeben");
+        return;
+    }
+    const payload = {
+        siteKey: info.siteKey,
+        packageId: pkg,
+        targetScope: document.getElementById("gpo-scope").value || "win_clients",
+        extraHosts: String(document.getElementById("gpo-extra-hosts").value || "").trim(),
+        note: String(document.getElementById("gpo-note").value || "").trim(),
+        keepUpdated: document.getElementById("gpo-keep-updated").checked ? "1" : "0",
+        enabled: "1",
+        enforceNow: "1"
+    };
+    const res = await apiJson("/register.aspx?site_deps_save=1", { method: "POST", body: payload });
+    if (res && res.status === "ok") {
+        if (Array.isArray(res.locationPolicies)) locationPolicies = res.locationPolicies;
+        document.getElementById("gpo-pkg-id").value = "";
+        document.getElementById("gpo-extra-hosts").value = "";
+        document.getElementById("gpo-note").value = "";
+        showToast("✅ Pflicht-Paket '" + pkg + "' gespeichert (" + (res.queuedJobs || 0) + " Job(s) gestartet)");
+        renderGeneratorAll();
+        setTimeout(() => refreshAllData(false), 700);
+    } else {
+        showToast("❌ " + ((res && res.message) || "Konnte Abhängigkeit nicht speichern"));
+    }
+}
+
+async function deleteSiteDependencyPolicy(siteKey, pkgId) {
+    haptic();
+    if (!siteKey || !pkgId) return;
+    if (!confirm("Pflicht-Paket '" + pkgId + "' von diesem Standort entfernen? (Bereits installierte Software bleibt auf den PCs erhalten.)")) return;
+    const res = await apiJson("/register.aspx?site_deps_delete=1", {
+        method: "POST",
+        body: { siteKey: siteKey, packageId: pkgId }
+    });
+    if (res && res.status === "ok") {
+        if (Array.isArray(res.locationPolicies)) locationPolicies = res.locationPolicies;
+        showToast("🗑️ Pflicht-Paket '" + pkgId + "' entfernt");
+        renderGeneratorAll();
+    } else {
+        showToast("❌ " + ((res && res.message) || "Löschen fehlgeschlagen"));
+    }
+}
+
+async function enforceSelectedSitePolicies(optionalPkg) {
+    haptic();
+    const info = getSelectedGenSite();
+    if (info.isAll || !info.siteKey) {
+        showToast("⚠️ Bitte oben zuerst einen Standort auswählen");
+        return;
+    }
+    const res = await apiJson("/register.aspx?site_deps_enforce=1", {
+        method: "POST",
+        body: { siteKey: info.siteKey, packageId: optionalPkg || "" }
+    });
+    if (res && res.status === "ok") {
+        showToast("⚡ Standort-Abhängigkeiten geprüft: " + (res.queuedJobs || 0) + " Job(s) auf " + (res.matchedOnlineHosts || 0) + " Online-Hosts");
+        setTimeout(() => refreshAllData(false), 700);
+    } else {
+        showToast("⚠️ " + ((res && res.message) || "Prüfung fehlgeschlagen"));
+    }
+}
+
+function syncLocationEditorWithSelectedSite() {
+    const info = getSelectedGenSite();
+    if (info.isAll || !info.siteKey) {
+        resetMobileLocationForm();
+        return;
+    }
+    const rule = locationsRules.find(r => String(r.siteKey || "").toLowerCase() === info.siteKey.toLowerCase());
+    if (!rule) return;
+    document.getElementById("loc-orig-key").value = rule.siteKey || "";
+    document.getElementById("loc-key").value = rule.siteKey || "";
+    document.getElementById("loc-name").value = rule.name || "";
+    document.getElementById("loc-prefixes").value = Array.isArray(rule.prefixes) ? rule.prefixes.join(", ") : (rule.prefixes || "");
+    document.getElementById("loc-wanips").value = Array.isArray(rule.wanIps) ? rule.wanIps.join(", ") : (rule.wanIps || "");
+    document.getElementById("loc-contains").value = rule.hostContains || "";
+    document.getElementById("loc-email").value = rule.notifyEmail || "";
+    document.getElementById("loc-cve-days").value = String(rule.cveScanIntervalDays != null ? rule.cveScanIntervalDays : 7);
+    const title = document.getElementById("gen-loc-form-title");
+    if (title) title.textContent = "✏️ Standort bearbeiten: " + (rule.name || rule.siteKey);
+}
+
+function resetMobileLocationForm() {
+    document.getElementById("loc-orig-key").value = "";
+    document.getElementById("loc-key").value = "";
+    document.getElementById("loc-name").value = "";
+    document.getElementById("loc-prefixes").value = "";
+    document.getElementById("loc-wanips").value = "";
+    document.getElementById("loc-contains").value = "";
+    document.getElementById("loc-email").value = "";
+    document.getElementById("loc-cve-days").value = "7";
+    const title = document.getElementById("gen-loc-form-title");
+    if (title) title.textContent = "📍 Neuen Standort anlegen";
+}
+
+async function saveMobileLocationRule() {
+    haptic();
+    const name = String(document.getElementById("loc-name").value || "").trim();
+    if (!name) {
+        showToast("⚠️ Standort-Name darf nicht leer sein");
+        return;
+    }
+    const origKey = String(document.getElementById("loc-orig-key").value || "").trim();
+    const existing = origKey ? locationsRules.find(r => String(r.siteKey || "").toLowerCase() === origKey.toLowerCase()) : null;
+    const payload = {
+        origSiteKey: origKey,
+        siteKey: String(document.getElementById("loc-key").value || "").trim(),
+        name: name,
+        prefixes: String(document.getElementById("loc-prefixes").value || "").trim(),
+        wanIps: String(document.getElementById("loc-wanips").value || "").trim(),
+        hostContains: String(document.getElementById("loc-contains").value || "").trim(),
+        notifyEmail: String(document.getElementById("loc-email").value || "").trim(),
+        cveScanIntervalDays: String(document.getElementById("loc-cve-days").value || "7"),
+        lat: existing && existing.lat != null ? String(existing.lat) : "47.376900",
+        lon: existing && existing.lon != null ? String(existing.lon) : "8.541700"
+    };
+    const res = await apiJson("/register.aspx?locations_save=1", { method: "POST", body: payload });
+    if (res && res.status === "ok") {
+        if (Array.isArray(res.locations)) locationsRules = res.locations;
+        showToast("✅ Standort '" + name + "' gespeichert");
+        refreshAllData(false);
+    } else {
+        showToast("❌ " + ((res && res.message) || "Standort konnte nicht gespeichert werden"));
+    }
+}
+
+function renderSitesMatrixList() {
+    const box = document.getElementById("sites-matrix-list");
+    if (!box) return;
+    const q = String((document.getElementById("sites-cards-filter") || {}).value || "").trim().toLowerCase();
+    const sites = buildUnifiedSitesDirectory().filter(s => {
+        if (!q) return true;
+        const r = s.rule || {};
+        const hay = [s.name, s.siteKey, r.prefixes, r.wanIps, r.notifyEmail].join(" ").toLowerCase();
+        return hay.indexOf(q) >= 0;
+    });
+
+    if (sites.length === 0) {
+        box.innerHTML = '<div class="empty-box">Keine Standorte für diesen Filter gefunden.</div>';
+        return;
+    }
+
+    const activeJobsByHost = new Map();
+    activeJobs.forEach(j => {
+        const st = String((j && j.status) || "").toLowerCase();
+        if (st !== "pending" && st !== "in_progress") return;
+        const hu = String((j && j.host) || "").trim().toUpperCase();
+        if (hu) activeJobsByHost.set(hu, (activeJobsByHost.get(hu) || 0) + 1);
+    });
+
+    box.innerHTML = sites.map(s => {
+        const total = s.clients.length;
+        let onCnt = 0, updCnt = 0, rebCnt = 0, jobCnt = 0;
+        s.clients.forEach(c => {
+            if (isHostOnline(c)) onCnt++;
+            if (getPendingUpdatesCount(c) > 0) updCnt++;
+            if (isRebootRequired(c)) rebCnt++;
+            jobCnt += (activeJobsByHost.get(String(c.host || "").toUpperCase()) || 0);
+        });
+        const polCnt = s.siteKey
+            ? locationPolicies.filter(p => String(p.siteKey || "").toLowerCase() === s.siteKey.toLowerCase()).length
+            : 0;
+
+        const skEsc = esc(s.siteKey);
+        const nmEsc = esc(s.name);
+        let badges = '<span class="tag ' + (onCnt > 0 ? "win" : "") + '">🟢 ' + onCnt + '/' + total + '</span>';
+        if (updCnt > 0) badges += ' <span class="tag warn">📦 ' + updCnt + ' Upd</span>';
+        if (rebCnt > 0) badges += ' <span class="tag err">🔄 ' + rebCnt + ' Reb</span>';
+        if (jobCnt > 0) badges += ' <span class="tag win">⏳ ' + jobCnt + '</span>';
+        if (polCnt > 0) badges += ' <span class="tag syno">📌 ' + polCnt + ' GPO</span>';
+
+        return '<div class="card">'
+            + '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">'
+            + '<div style="font-weight:800;font-size:0.88rem;">🏢 ' + nmEsc + '</div>'
+            + '<div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;">' + badges + '</div>'
+            + '</div>'
+            + (s.siteKey ? ('<div style="font-size:0.69rem;color:var(--muted);margin-top:3px;">Key: ' + skEsc + '</div>') : '')
+            + '<div class="btn-row">'
+            + '<button type="button" class="mini-btn" data-act="site-card-act" data-skey="' + skEsc + '" data-sname="' + nmEsc + '" data-sact="search">🔍 Suchen</button>'
+            + '<button type="button" class="mini-btn" data-act="site-card-act" data-skey="' + skEsc + '" data-sname="' + nmEsc + '" data-sact="install">💻 Updates</button>'
+            + '<button type="button" class="mini-btn" data-act="site-card-act" data-skey="' + skEsc + '" data-sname="' + nmEsc + '" data-sact="upgrade_all">🚀 Upgrade All</button>'
+            + (rebCnt > 0 ? ('<button type="button" class="mini-btn" style="border-color:rgba(244,63,94,0.5);color:#fecdd3;" data-act="site-card-act" data-skey="' + skEsc + '" data-sname="' + nmEsc + '" data-sact="reboot_due">🔄 Reboots (' + rebCnt + ')</button>') : '')
+            + '<button type="button" class="mini-btn" data-act="site-card-act" data-skey="' + skEsc + '" data-sname="' + nmEsc + '" data-sact="cve_scan">🛡️ CVE</button>'
+            + (s.siteKey ? ('<button type="button" class="mini-btn" data-act="site-card-act" data-skey="' + skEsc + '" data-sname="' + nmEsc + '" data-sact="focus_gpo">📌 GPO / Edit</button>') : '')
+            + '<button type="button" class="mini-btn" data-act="site-card-act" data-skey="' + skEsc + '" data-sname="' + nmEsc + '" data-sact="view_hosts">🖥️ Hosts</button>'
+            + '</div></div>';
+    }).join("");
+}
+
+async function runSiteCardAction(siteKey, siteName, act) {
+    haptic();
+    const sel = document.getElementById("gen-site-select");
+    const wantVal = siteKey ? ("SK:" + siteKey) : ("LOC:" + siteName);
+    if (sel && Array.from(sel.options).some(o => o.value === wantVal)) {
+        sel.value = wantVal;
+    }
+
+    if (act === "view_hosts") {
+        const sf = document.getElementById("site-filter");
+        if (sf && Array.from(sf.options).some(o => o.value === siteName)) {
+            sf.value = siteName;
+        }
+        switchTab("hosts");
+        renderHostsList();
+        return;
+    }
+    if (act === "focus_gpo") {
+        syncLocationEditorWithSelectedSite();
+        renderGeneratorAll();
+        document.getElementById("main-scroll").scrollTop = 0;
+        showToast("📍 Standort '" + siteName + "' oben für GPO & Regeln ausgewählt");
+        return;
+    }
+
+    const onlineHosts = getClientsForSelectedGenSite().filter(isHostOnline);
+    if (onlineHosts.length === 0) {
+        showToast("⚠️ Aktuell keine Online-Systeme am Standort '" + siteName + "'");
+        return;
+    }
+
+    if (act === "search") {
+        const targets = onlineHosts.filter(c => !hostHasActiveJobFor(String(c.host || "").toUpperCase(), "winupdate_search"));
+        if (!targets.length) { showToast("⏳ Update-Suche läuft dort bereits"); return; }
+        await queueBatchJobsMobile(targets.map(c => ({ host: c.host, packageId: "winupdate_search", action: "kbinstall", version: "" })), siteName);
+    } else if (act === "install") {
+        const targets = onlineHosts.filter(c => !hostHasActiveJobFor(String(c.host || "").toUpperCase(), "winupdate_install"));
+        if (!targets.length) { showToast("⏳ Update-Installation läuft dort bereits"); return; }
+        if (!confirm("💻 System-/APT-/Synology-Updates auf " + targets.length + " Online-System(en) am Standort '" + siteName + "' installieren?")) return;
+        await queueBatchJobsMobile(targets.map(c => ({ host: c.host, packageId: "winupdate_install", action: "kbinstall", version: "" })), siteName);
+    } else if (act === "upgrade_all") {
+        if (!confirm("🚀 Paket-Updates (Choco Upgrade All / APT / synopkg) auf " + onlineHosts.length + " Online-System(en) am Standort '" + siteName + "' starten?")) return;
+        const batch = onlineHosts.map(c => {
+            const k = getHostKind(c);
+            if (k === "linux" || k === "synology") return { host: c.host, packageId: "winupdate_install", action: "kbinstall", version: "" };
+            return { host: c.host, packageId: "all", action: "upgrade", version: "" };
+        });
+        await queueBatchJobsMobile(batch, siteName);
+    } else if (act === "reboot_due") {
+        const due = onlineHosts.filter(c => isRebootRequired(c) && getLinuxSubKind(c) !== "pve" && getHostKind(c) !== "synology" && !isHyperVHost(c));
+        if (!due.length) { showToast("✅ Keine neustartpflichtigen Online-Clients/Server an diesem Standort"); return; }
+        if (!confirm("🔄 Kontrollierten Neustart für " + due.length + " neustartpflichtige Online-System(e) am Standort '" + siteName + "' auslösen?")) return;
+        await queueBatchJobsMobile(due.map(c => ({ host: c.host, packageId: "winupdate_reboot", action: "kbinstall", version: "" })), siteName);
+    } else if (act === "cve_scan") {
+        await queueBatchJobsMobile(onlineHosts.map(c => ({ host: c.host, packageId: "cve_scan", action: "cvescan", version: "" })), siteName);
+    }
+}
+
+function renderGeneratorAll() {
+    updateGenPreview();
+    renderGpoPoliciesPanel();
+    renderSitesMatrixList();
+    updateMobileRolloutCommands();
+}
+
+// ==================== NAVIGATION & SETTINGS ====================
+function switchTab(tab) {
+    haptic();
+    activeTab = tab;
+    document.querySelectorAll(".tab-page").forEach(p => p.classList.remove("active"));
+    const target = document.getElementById("page-" + tab);
+    if (target) target.classList.add("active");
+
+    document.querySelectorAll(".nav-item, .rail-btn").forEach(b => {
+        b.classList.toggle("active", b.getAttribute("data-tab") === tab);
+    });
+    document.getElementById("main-scroll").scrollTop = 0;
+    if (tab === "generator") {
+        ensureRepoCatalogLoaded();
+        renderGeneratorAll();
+    }
+}
+
+function togglePikettMode() {
+    haptic();
+    if (window.RmmBridge && RmmBridge.setPikettEnabled) {
+        RmmBridge.setPikettEnabled(!nativeInfo.pikettEnabled);
+    }
+}
+
+function toggleBiometricSetting() {
+    haptic();
+    if (window.RmmBridge && RmmBridge.setBiometricEnabled) {
+        RmmBridge.setBiometricEnabled(!nativeInfo.biometricEnabled);
+    }
+}
+
+function toggleScreenSecuritySetting() {
+    haptic();
+    if (window.RmmBridge && RmmBridge.setScreenSecurityEnabled) {
+        RmmBridge.setScreenSecurityEnabled(nativeInfo.screenSecurityEnabled === false);
+    }
+}
+
+function lockAppNow() {
+    haptic();
+    if (window.RmmBridge && RmmBridge.lockAppNow) {
+        RmmBridge.lockAppNow();
+    }
+}
+
+function openFullWebDashboard() {
+    haptic();
+    if (window.RmmBridge && RmmBridge.openFullWebDashboard) {
+        RmmBridge.openFullWebDashboard();
+    } else {
+        window.location.href = "/result.html";
+    }
+}
+
+function confirmLogout() {
+    if (confirm("Authelia-2FA Sitzung in der App wirklich abmelden?")) {
+        if (window.RmmBridge && RmmBridge.logoutAuthelia) RmmBridge.logoutAuthelia();
+    }
+}
+
+async function checkApkUpdate(manual) {
+    try {
+        const meta = await apiJson("/register.aspx?android_apk=meta");
+        if (meta && meta.available && Number(meta.versionCode || 0) > APP_VERSION_CODE) {
+            apkUpdateMeta = meta;
+            document.getElementById("apk-update-text").textContent =
+                "App-Update v" + (meta.versionName || "") + " verfügbar";
+            document.getElementById("apk-update-banner").style.display = "flex";
+            if (manual) showToast("Neue Version v" + meta.versionName + " bereit!");
+        } else if (manual) {
+            showToast("✅ App ist auf dem neuesten Stand (v" + nativeInfo.versionName + ")");
+        }
+    } catch (e) {
+        if (manual) showToast("Update-Prüfung aktuell nicht erreichbar");
+    }
+}
+
+function downloadApkUpdate() {
+    const url = APP_BASE_URL + "/register.aspx?android_apk=1";
+    if (window.RmmBridge && RmmBridge.openExternalDownload) {
+        RmmBridge.openExternalDownload(url);
+    } else {
+        window.location.href = url;
+    }
+}
+
+// Initial Boot
+syncNativeState();
+refreshAllData(false);
+checkApkUpdate(false);
+setInterval(() => {
+    if (!document.hidden) refreshAllData(false);
+}, 18000);
+</script>
+</body>
+</html>

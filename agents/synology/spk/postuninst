@@ -1,0 +1,10 @@
+#!/bin/sh
+if [ "$(id -u)" -eq 0 ]; then
+    if command -v systemctl >/dev/null 2>&1; then
+        systemctl stop "crmm-syno-rmm" 2>/dev/null || true
+        systemctl disable "crmm-syno-rmm" 2>/dev/null || true
+    fi
+    [ -x "/usr/local/etc/rc.d/S99crmm.sh" ] && "/usr/local/etc/rc.d/S99crmm.sh" stop 2>/dev/null || true
+    rm -f "/etc/systemd/system/crmm-syno-rmm.service" "/usr/local/etc/rc.d/S99crmm.sh" "/usr/local/sbin/crmm-syno-rmm-agent" "/usr/local/etc/crmm/root-daemon.heartbeat" "/usr/local/etc/crmm/public/root-daemon.heartbeat" "/tmp/crmm-root.heartbeat"
+fi
+exit 0

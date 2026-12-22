@@ -1,0 +1,29 @@
+# CrowdSec in this proxy: known attackers are refused, requests are checked by the web application firewall
+(guard) {
+	crowdsec
+	# The feed only answers GET and HEAD; large packages must not pass through the firewall
+	@inspect not path /chocolatey /chocolatey/*
+	appsec @inspect
+	log {
+		output file /var/log/caddy/access.log {
+			mode 0640
+			roll_size 20MiB
+			roll_keep 5
+			roll_keep_for 168h
+		}
+		# Input for CrowdSec. Secrets stay out: long query values, secret headers and all response headers (tickets in redirects).
+		format filter {
+			request>uri regexp "([?&][^=&]+=)[^&]{16,}" "$1-"
+			request>headers>Referer delete
+			request>headers>X-Host-Secret delete
+			request>headers>X-Bootstrap-Token delete
+			request>headers>X-Rmm-Token delete
+			request>headers>X-Term-Agent-Token delete
+			request>headers>X-Pikett-Token delete
+			request>headers>X-Zabbix-Token delete
+			request>headers>X-Nuget-Apikey delete
+			resp_headers delete
+			wrap json
+		}
+	}
+}

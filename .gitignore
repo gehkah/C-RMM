@@ -1,0 +1,10 @@
+.env
+/data/
+/secrets/
+/backups/
+docker-compose.override.yml
+bin/
+obj/
+__pycache__/
+.pytest_cache/
+*.nupkg

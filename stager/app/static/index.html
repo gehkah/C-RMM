@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="/static/favicon.ico">
+    <title>C'RMM WindowsStager | Secure-Boot PXE</title>
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+        <div class="brand-block">
+            <h1>🛡️ C'RMM WindowsStager</h1>
+            <div class="brand-sub">100 % UEFI Secure-Boot PXE (Microsoft bootmgfw.efi) · Windows 11 &amp; Server 2022 · Anbindung an C'RMM</div>
+        </div>
+        <div class="status-pills">
+            <span id="pill-pxe" class="pill warn">🛡️ Secure-Boot PXE: Prüfe...</span>
+            <span id="pill-dhcp" class="pill info">📡 ProxyDHCP: --</span>
+            <span id="pill-choco" class="pill info">📦 Katalog: -- Pakete</span>
+            <button class="btn btn-sm" onclick="syncChocoCatalog()">🔄 Choco-Sync</button>
+            <a href="/download/CrmmPxeBoot.exe" download="CrmmPxeBoot.exe" class="btn btn-sm" title="1-Klick Windows UEFI-PXE-Starter (Kurzlink ohne Login auf Ziel-PC: /pxe)">⚡ PXE-Tool (.exe)</a>
+            <a id="btn-open-rmm" href="#" target="_blank" rel="noopener" class="btn btn-sm btn-primary">↗ RMM Dashboard</a>
+        </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="tabs-nav">
+        <button class="tab-btn active" data-tab="hosts" onclick="switchTab('hosts')">
+            📡 Live-Staging &amp; Zielgeräte <span id="waiting-badge" class="badge-count" style="display:none;">0</span>
+        </button>
+        <button class="tab-btn" data-tab="profiles" onclick="switchTab('profiles')">
+            📋 Staging-Profile (Win11 &amp; Server 2022)
+        </button>
+        <button class="tab-btn" data-tab="catalog" onclick="switchTab('catalog')">
+            📦 Paket-Katalog &amp; Bundles
+        </button>
+        <button class="tab-btn" data-tab="isos" onclick="switchTab('isos')">
+            💿 Original-ISOs, Secure-Boot &amp; Treiber
+        </button>
+        <button class="tab-btn" data-tab="settings" onclick="switchTab('settings')">
+            ⚙️ ProxyDHCP &amp; RMM Einstellungen
+        </button>
+    </nav>
+
+    <!-- Live Waiting Banner -->
+    <div id="waiting-banner" class="quarantine-banner" style="display:none;">
+        <div>
+            <strong>⚡ Neues PXE-Gerät wartet in WinPE (Secure Boot aktiv)!</strong>
+            <div class="panel-sub" id="waiting-banner-text">Ein Gerät hat per PXE gebootet und wartet sicher auf deine Profil-Zuweisung &amp; Freigabe.</div>
+        </div>
+        <button class="btn btn-warning" onclick="switchTab('hosts')">Jetzt zuweisen &amp; Stagen</button>
+    </div>
+
+    <!-- TAB 1: HOSTS & STAGING QUEUE -->
+    <section id="tab-hosts" class="tab-panel active">
+        <div class="panel">
+            <div class="panel-header">
+                <div>
+                    <h2>📡 Zielgeräte &amp; Live-Staging-Monitor (MAC-Zuweisung)</h2>
+                    <div class="panel-sub">Geräte können vorab per MAC erfasst oder einfach per PXE gebootet und hier mit 1 Klick freigegeben werden. Nach dem Start von Windows Setup wird die Freigabe automatisch entschärft (kein Endlos-Bootloop).</div>
+                </div>
+                <div style="display:flex; gap:8px;">
+                    <button class="btn" onclick="loadHosts()">🔄 Aktualisieren</button>
+                    <button class="btn btn-primary" onclick="openHostModal()">+ Gerät per MAC vorab erfassen</button>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>MAC-Adresse / IP</th>
+                            <th>Ziel-Hostname</th>
+                            <th>Standort (SiteKey)</th>
+                            <th>Staging-Profil</th>
+                            <th>Status &amp; Live-Fortschritt</th>
+                            <th>Zuletzt gesehen</th>
+                            <th>Aktionen</th>
+                        </tr>
+                    </thead>
+                    <tbody id="hosts-tbody">
+                        <tr><td colspan="7" style="text-align:center; color:var(--text-muted);">Lade Geräte...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- TAB 2: STAGING PROFILES -->
+    <section id="tab-profiles" class="tab-panel">
+        <div class="panel">
+            <div class="panel-header">
+                <div>
+                    <h2>📋 Staging-Profile (unattend.xml + Pakete)</h2>
+                    <div class="panel-sub">Jedes Profil kombiniert Windows 11 / Server 2022 Einstellungen (Partitionierung, Sprache de-CH, Domäne/LocalAdmin) direkt mit deinen Paketen aus RMM-Server. <code>crmm-agent</code> ist als RMM-Anker immer fest integriert. Initiale Zufallspasswörter der Standard-Profile liegen unter <code>./data/config/initial_profile_passwords.txt</code> – bitte durch eigene Passwörter ersetzen.</div>
+                </div>
+                <button class="btn btn-primary" onclick="openProfileModal()">+ Neues Staging-Profil</button>
+            </div>
+            <div id="profiles-grid" class="cards-grid"></div>
+        </div>
+    </section>
+
+    <!-- TAB 3: CHOCO CATALOG & BUNDLES -->
+    <section id="tab-catalog" class="tab-panel">
+        <div class="panel">
+            <div class="panel-header">
+                <div>
+                    <h2>🎁 Software-Bundles (Schnellauswahl für Profile &amp; Hosts)</h2>
+                    <div class="panel-sub">Wiederkehrende Paketgruppen für 1-Klick-Zuweisung beim Erstellen von Staging-Profilen.</div>
+                </div>
+                <button class="btn btn-primary" onclick="openBundleModal()">+ Neues Bundle erstellen</button>
+            </div>
+            <div id="bundles-grid" class="cards-grid"></div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-header">
+                <div>
+                    <h2>📦 Paket-Katalog</h2>
+                    <div class="panel-sub" id="catalog-meta-sub">Durchsuche alle Pakete aus dem Paket-Feed des RMM-Servers.</div>
+                </div>
+                <button class="btn btn-primary" onclick="syncChocoCatalog()">🔄 Katalog synchronisieren</button>
+            </div>
+            <div class="pkg-picker-bar">
+                <select id="cat-rmm-select" onchange="loadCatalogView()"></select>
+                <input type="text" id="cat-search-input" placeholder="🔎 Paket suchen (z.B. pdf24, firefox, wireguard, sysinternals)..." oninput="debouncedLoadCatalogView()">
+                <select id="cat-filter-select" onchange="loadCatalogView()">
+                    <option value="">Alle Kategorien</option>
+                </select>
+            </div>
+            <div id="catalog-browser-grid" class="pkg-grid tall"></div>
+        </div>
+    </section>
+
+    <!-- TAB 4: ISOS & DRIVERS -->
+    <section id="tab-isos" class="tab-panel">
+        <div class="panel">
+            <div class="panel-header">
+                <div>
+                    <h2>💿 Originale Windows 11 &amp; Windows Server 2022 ISOs</h2>
+                    <div class="panel-sub">Lege unveränderte Microsoft-ISOs direkt unter <code>./data/isos/</code> auf dem Linux-Host ab (oder lade sie hier hoch). WindowsStager extrahiert automatisch Microsofts signierten <code>bootmgfw.efi</code> für echten UEFI Secure Boot!</div>
+                </div>
+                <div style="display:flex; gap:8px; align-items:center;">
+                    <label class="btn" style="cursor:pointer; margin:0;">
+                        ⬆️ ISO hochladen
+                        <input type="file" id="iso-upload-input" accept=".iso" style="display:none;" onchange="uploadIsoFile(this)">
+                    </label>
+                    <button class="btn btn-primary" onclick="scanIsos()">🔍 ./data/isos scannen &amp; entpacken</button>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ISO-Dateiname</th>
+                            <th>Typ</th>
+                            <th>Grösse</th>
+                            <th>Erkannte WIM-Editionen (Index)</th>
+                            <th>Secure-Boot PXE Status</th>
+                            <th>Aktionen</th>
+                        </tr>
+                    </thead>
+                    <tbody id="isos-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-header">
+                <div>
+                    <h2>🧩 Out-of-Box Treiberpakete (Intel VMD / RST, VirtIO, LAN)</h2>
+                    <div class="panel-sub">Lade ZIP-Archive mit entpackten <code>.inf/.sys/.cat</code>-Treibern hoch. Treiber in <code>winpe</code> werden sofort beim PXE-Start per <code>drvload.exe</code> geladen (damit NVMe-RAID/VMD &amp; VirtIO-Disks sichtbar sind) und zusätzlich in Windows injiziert.</div>
+                </div>
+            </div>
+            <div class="form-grid" style="margin-bottom:14px;">
+                <div class="form-group">
+                    <label>Ziel-Treiberordner</label>
+                    <select id="driver-bucket-select">
+                        <option value="winpe">winpe (WinPE Boot + Storage/NIC wie Intel VMD &amp; VirtIO)</option>
+                        <option value="win11">win11 (Windows 11 Gerätespezifische Treiber)</option>
+                        <option value="srv2022">srv2022 (Windows Server 2022 Treiber)</option>
+                    </select>
+                </div>
+                <div class="form-group" style="justify-content:flex-end;">
+                    <label>&nbsp;</label>
+                    <label class="btn btn-primary" style="cursor:pointer; width:fit-content;">
+                        ⬆️ Treiber-ZIP oder .inf hochladen
+                        <input type="file" accept=".zip,.inf" style="display:none;" onchange="uploadDriverFile(this)">
+                    </label>
+                </div>
+            </div>
+            <div id="drivers-summary" class="cards-grid"></div>
+        </div>
+    </section>
+
+    <!-- TAB 5: SETTINGS -->
+    <section id="tab-settings" class="tab-panel">
+        <div class="panel">
+            <div class="panel-header">
+                <div>
+                    <h2>🎯 RMM-Server</h2>
+                    <div class="panel-sub">Konfiguriere Repo-URL, Source-ID (<code>crmm</code>), <code>X-Bootstrap-Token</code> sowie die Standort-Liste (<code>SiteKeys</code>) für das Dropdown in Profilen &amp; Zielgeräten.</div>
+                </div>
+                <div style="display:flex; gap:8px;">
+                    <button class="btn" onclick="syncChocoCatalog()">🔄 Katalog syncen</button>
+                    <button class="btn btn-primary" onclick="openRmmModal()">+ Weiteres RMM-Ziel</button>
+                </div>
+            </div>
+            <div id="rmm-targets-grid" class="cards-grid"></div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-header">
+                <div>
+                    <h2>⚙️ Netzwerk, ProxyDHCP &amp; Staging-Grundeinstellungen</h2>
+                    <div class="panel-sub">Zentrale Parameter für ProxyDHCP (bestehender DHCP bleibt unangetastet), Auto-Staging und NTP-Zeitsynchronisation.</div>
+                </div>
+                <button class="btn btn-primary" onclick="saveSettings()">💾 Einstellungen speichern &amp; Dienste neu laden</button>
+            </div>
+
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>WindowsStager Server-IP (LAN IPv4)</label>
+                    <input type="text" id="set-server_ip" placeholder="z.B. 192.0.2.10">
+                    <span class="hint">Wird in ProxyDHCP, SMB3-Share (<code>\\IP\stager</code>) und WinPE-Checkin verwendet.</span>
+                </div>
+                <div class="form-group">
+                    <label>Web-UI &amp; Boot-API Port (Read-Only)</label>
+                    <input type="number" id="set-http_port" placeholder="8080" readonly disabled>
+                    <span class="hint">Wird über <code>STAGER_HTTP_PORT</code> in <code>.env</code> / <code>docker-compose.yml</code> gesteuert (Container-Neustart erforderlich).</span>
+                </div>
+                <div class="form-group">
+                    <label>Netzwerk-Interface (optional)</label>
+                    <input type="text" id="set-network_interface" placeholder="leer = alle (z.B. eth0 / ens18)">
+                </div>
+                <div class="form-group">
+                    <label>ProxyDHCP Modus (dnsmasq)</label>
+                    <select id="set-proxydhcp_enabled">
+                        <option value="true">Aktiv (wie iVentoy – bestehender DHCP bleibt unverändert)</option>
+                        <option value="false">Deaktiviert (TFTP-Only – Option 66/67 extern am DHCP)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Verhalten bei unbekannten PXE-Geräten (MAC)</label>
+                    <select id="set-unknown_mac_mode">
+                        <option value="quarantine">🛡️ Sicher in WinPE warten bis Freigabe im Web-UI (Empfohlen)</option>
+                        <option value="default_profile">⚡ Automatisch mit Standard-Profil stagen (15 Sek. Countdown)</option>
+                    </select>
+                    <span class="hint">Sicherheitshinweis: <code>default_profile</code> nur in einem isolierten Staging-VLAN verwenden – unbekannte MACs erhalten sonst automatisch ein Staging-Token.</span>
+                </div>
+                <div class="form-group">
+                    <label>Standard-Profil (für Vorbelegung / Auto-Staging)</label>
+                    <select id="set-default_profile_id"></select>
+                </div>
+                <div class="form-group">
+                    <label>Auto-Hostname Muster</label>
+                    <input type="text" id="set-hostname_template" placeholder="STAGE-{MAC4}">
+                    <span class="hint"><code>{MAC4}</code> wird durch die letzten 4 MAC-Zeichen ersetzt (max. 15 Zeichen).</span>
+                </div>
+                <div class="form-group">
+                    <label>NTP Zeitserver (wichtig für Let's Encrypt TLS!)</label>
+                    <input type="text" id="set-ntp_server" placeholder="ch.pool.ntp.org">
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+
+<!-- MODAL: HOST ADD / EDIT / APPROVE -->
+<div id="host-modal" class="modal-backdrop">
+    <div class="modal" style="max-width:680px;">
+        <div class="modal-header">
+            <h3 id="host-modal-title">📡 Zielgerät konfigurieren &amp; Stagen</h3>
+            <button class="btn btn-sm" onclick="closeModal('host-modal')">✕</button>
+        </div>
+        <div class="form-grid">
+            <div class="form-group">
+                <label>MAC-Adresse *</label>
+                <input type="text" id="hm-mac" placeholder="AA:BB:CC:DD:EE:FF" class="mono">
+            </div>
+            <div class="form-group">
+                <label>Ziel-Hostname (ComputerName, max. 15 Zeichen) *</label>
+                <input type="text" id="hm-hostname" placeholder="z.B. PC-042">
+            </div>
+            <div class="form-group">
+                <label>Staging-Profil *</label>
+                <select id="hm-profile_id" onchange="onHostProfileChange()"></select>
+            </div>
+            <div class="form-group">
+                <label>Standort-Override (SiteKey je RMM, optional)</label>
+                <select id="hm-site_key_select" onchange="onHostSiteKeySelectChange()"></select>
+                <input type="text" id="hm-site_key_custom" style="display:none; margin-top:6px;" placeholder="Eigenen SiteKey eingeben...">
+            </div>
+            <div class="form-group full">
+                <label>Zusätzliche Einzelpakete aus dem Feed für diesen Host (leerzeichen- oder kommagetrennt)</label>
+                <input type="text" id="hm-extra_packages" placeholder="z.B. keepassxc greenshot">
+            </div>
+            <div class="form-group full">
+                <label>🔑 Re-Staging eines bestehenden RMM-Hosts: Vorhandenes <code>X-Host-Secret</code> beibehalten (optional)</label>
+                <input type="password" id="hm-preserved_secret" placeholder="Leer lassen bei Neugerät (oder Secret aus HKLM\SOFTWARE\CRMM eintragen gegen 401-Konflikt)">
+                <label id="hm-clear-secret-wrap" style="display:none; align-items:center; gap:6px; margin-top:4px; font-size:0.8rem; color:var(--warning); cursor:pointer;">
+                    <input type="checkbox" id="hm-clear_preserved_secret"> Hinterlegtes X-Host-Secret entfernen
+                </label>
+                <span class="hint">Wichtig: Ist derselbe Hostname bereits im RMM registriert, lehnt <code>register.aspx</code> ein neues Zufalls-Secret mit <code>401 Unauthorized</code> ab – ausser der alte Eintrag wird im RMM gelöscht oder sein bestehendes Secret hier übergeben.</span>
+            </div>
+            <div class="form-group full">
+                <label style="display:flex; align-items:center; gap:8px; color:var(--text-main); cursor:pointer;">
+                    <input type="checkbox" id="hm-armed">
+                    ⚡ Sofort für PXE-Installation scharfschalten (löscht Ziel-Disk beim nächsten WinPE-Poll!)
+                </label>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn" onclick="closeModal('host-modal')">Abbrechen</button>
+            <button class="btn btn-primary" onclick="saveHostModal()">💾 Speichern</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: PROFILE EDITOR -->
+<div id="profile-modal" class="modal-backdrop">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 id="profile-modal-title">📋 Staging-Profil bearbeiten</h3>
+            <button class="btn btn-sm" onclick="closeModal('profile-modal')">✕</button>
+        </div>
+        <input type="hidden" id="pm-id">
+        <div class="form-grid">
+            <div class="form-group">
+                <label>Profil-Name *</label>
+                <input type="text" id="pm-name" placeholder="z.B. Win11 Pro – Arbeitsplatz">
+            </div>
+            <div class="form-group">
+                <label>Betriebssystem-Familie</label>
+                <select id="pm-os_family" onchange="onProfileOsFamilyChange()">
+                    <option value="win11">Windows 11 (22H2 / 23H2 / 24H2)</option>
+                    <option value="srv2022">Windows Server 2022 / 2025</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>🎯 RMM-Ziel (Paketquelle &amp; Registrierung) *</label>
+                <select id="pm-rmm_target_id" onchange="onProfileRmmChange()"></select>
+            </div>
+            <div class="form-group">
+                <label>Standort (<code>SiteKey</code> des gewählten RMM)</label>
+                <select id="pm-site_key_select" onchange="onProfileSiteKeySelectChange()"></select>
+                <input type="text" id="pm-site_key_custom" style="display:none; margin-top:6px;" placeholder="Eigenen SiteKey eingeben...">
+            </div>
+            <div class="form-group full">
+                <label>Beschreibung</label>
+                <input type="text" id="pm-description" placeholder="Kurze Beschreibung des Einsatzzwecks">
+            </div>
+
+            <div class="form-group">
+                <label>Original-ISO Zuordnung</label>
+                <select id="pm-iso_id" onchange="onProfileIsoChange()">
+                    <option value="">Automatisch passendes extrahiertes ISO wählen</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>WIM Image-Index (Edition)</label>
+                <input type="number" id="pm-wim_index" value="5" min="1">
+                <span class="hint" id="pm-edition-hint">Typisch: Win11 Pro (DE) = Index 5 (oder 6 bei EN), Server 2022 Std Desktop = Index 2</span>
+            </div>
+            <div class="form-group">
+                <label>Editions-Bezeichnung</label>
+                <input type="text" id="pm-edition_name" value="Windows 11 Pro">
+            </div>
+
+            <div class="form-group">
+                <label>Sprache &amp; Format (Locale)</label>
+                <select id="pm-locale">
+                    <option value="de-CH">Deutsch (Schweiz) – de-CH</option>
+                    <option value="de-DE">Deutsch (Deutschland) – de-DE</option>
+                    <option value="fr-CH">Französisch (Schweiz) – fr-CH</option>
+                    <option value="it-CH">Italienisch (Schweiz) – it-CH</option>
+                    <option value="en-US">Englisch (USA) – en-US</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>ISO-Anzeigesprache (Setup UILanguage)</label>
+                <select id="pm-ui_language">
+                    <option value="">Automatisch (aus ISO-WIM / Locale erkennen)</option>
+                    <option value="de-DE">Deutsch (de-DE)</option>
+                    <option value="en-US">Englisch (en-US)</option>
+                    <option value="fr-FR">Französisch (fr-FR)</option>
+                    <option value="it-IT">Italienisch (it-IT)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Tastaturlayout</label>
+                <select id="pm-keyboard">
+                    <option value="0807:00000807">Schweiz (Deutsch) – 0807:00000807</option>
+                    <option value="100c:0000100c">Schweiz (Französisch) – 100c:0000100c</option>
+                    <option value="0407:00000407">Deutschland – 0407:00000407</option>
+                    <option value="0409:00000409">US English – 0409:00000409</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Ziel-Datenträger (DiskID für UEFI-GPT Wipe)</label>
+                <input type="number" id="pm-target_disk_id" value="0" min="0">
+            </div>
+            <div class="form-group">
+                <label>Treiber-Unterordner (<code>Z:\drivers\...</code>)</label>
+                <input type="text" id="pm-driver_folder" value="win11">
+            </div>
+
+            <div class="form-group">
+                <label>Lokaler Admin-Benutzer</label>
+                <input type="text" id="pm-local_admin_user" value="localadmin">
+            </div>
+            <div class="form-group">
+                <label>Lokales Admin-Passwort *</label>
+                <input type="password" id="pm-local_admin_password" placeholder="Neues Passwort setzen (oder leer lassen zum Behalten)">
+            </div>
+            <div class="form-group">
+                <label>Domänen- / Arbeitsgruppen-Modus</label>
+                <select id="pm-join_mode" onchange="toggleDomainFields()">
+                    <option value="workgroup">Arbeitsgruppe (WORKGROUP – 100 % Outbound-RMM)</option>
+                    <option value="domain">Active Directory Domänenbeitritt</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Optionen</label>
+                <div style="display:flex; flex-direction:column; gap:5px; margin-top:4px; font-size:0.8rem;">
+                    <label style="color:var(--text-main);"><input type="checkbox" id="pm-enable_rdp" checked> Remote Desktop (RDP) aktivieren</label>
+                    <label style="color:var(--text-main);"><input type="checkbox" id="pm-enable_icmp" checked> ICMP Ping in Firewall erlauben</label>
+                    <label style="color:var(--text-main);"><input type="checkbox" id="pm-always_on"> ⚡ 24/7-Betrieb: Standby, Ruhezustand &amp; Modern Standby deaktivieren <span class="hint">(auch Netzschalter, Standby-Taste &amp; Zuklappen ohne Funktion)</span></label>
+                    <label style="color:var(--text-main);"><input type="checkbox" id="pm-win_updates"> Windows-Updates beim Staging installieren</label>
+                    <label style="color:var(--warning);"><input type="checkbox" id="pm-bypass_hw"> Win11 CPU/TPM-Check für ältere Test-VMs umgehen</label>
+                </div>
+            </div>
+
+            <div class="form-group full" style="background:var(--bg-input); padding:12px; border-radius:8px; border:1px solid var(--border);">
+                <label style="color:var(--accent); margin-bottom:6px; display:block;">🧹 Windows 11 Bereinigung &amp; Desktop-Defaults (gilt auch für alle neuen Benutzerprofile)</label>
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:8px; font-size:0.82rem;">
+                    <label style="color:var(--text-main); cursor:pointer;"><input type="checkbox" id="pm-debloat_win11" checked> 🧹 Bloatware, Teams, OneDrive &amp; vorinstalliertes Office 365 entfernen</label>
+                    <label style="color:var(--text-main); cursor:pointer;"><input type="checkbox" id="pm-classic_context_menu" checked> 🖱️ Klassisches Kontextmenü (Windows 10 Stil) aktivieren <span class="hint">(ab Windows-Update 11/2026 evtl. wirkungslos)</span></label>
+                    <label style="color:var(--text-main); cursor:pointer;"><input type="checkbox" id="pm-taskbar_align_left" checked> ⬅️ Taskleiste linksbündig (ohne Widgets/Copilot/Chat)</label>
+                    <label style="color:var(--text-main); cursor:pointer;"><input type="checkbox" id="pm-taskbar_minimal_pins" checked> 📌 Taskleiste minimal: nur Datei-Explorer + Browser anheften</label>
+                    <label style="color:var(--warning); cursor:pointer;"><input type="checkbox" id="pm-enforce_settings"> 🔒 Einstellungen erzwingen: bei jedem Start &amp; jeder Anmeldung erneut anwenden (entfernt auch nachinstalliertes Teams/Outlook (neu))</label>
+                </div>
+            </div>
+
+            <div class="form-group full" style="background:var(--bg-input); padding:12px; border-radius:8px; border:1px solid var(--border);">
+                <label style="color:var(--text-main); cursor:pointer; font-size:0.85rem;"><input type="checkbox" id="pm-autologon_enabled" onchange="toggleAutologonFields()"> 🔑 Auto-Logon: Konto nach jedem Neustart automatisch anmelden</label>
+                <div id="pm-autologon-box" style="display:none; margin-top:10px;">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Benutzer (leer = lokaler Admin-Benutzer von oben)</label>
+                            <input type="text" id="pm-autologon_user" placeholder="z.B. empfang" autocomplete="off">
+                        </div>
+                        <div class="form-group">
+                            <label>Passwort (nur für anderes Konto nötig)</label>
+                            <input type="password" id="pm-autologon_password" autocomplete="new-password">
+                        </div>
+                        <div class="form-group">
+                            <label>Domäne (leer = lokales Konto)</label>
+                            <input type="text" id="pm-autologon_domain" placeholder="nur bei AD-Domänenbeitritt">
+                        </div>
+                    </div>
+                    <span class="hint">Ein noch nicht vorhandenes lokales Konto wird als Standardbenutzer angelegt. ⚠️ Wer den PC einschaltet, ist ohne Passwort angemeldet – möglichst kein Admin-Konto verwenden.</span>
+                </div>
+            </div>
+
+            <div id="pm-domain-box" class="form-group full" style="display:none; background:var(--bg-input); padding:12px; border-radius:8px; border:1px solid var(--border);">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>AD-Domäne (FQDN)</label>
+                        <input type="text" id="pm-domain_name" placeholder="ad.example.com">
+                    </div>
+                    <div class="form-group">
+                        <label>Ziel-OU (optional)</label>
+                        <input type="text" id="pm-domain_ou" placeholder="OU=Clients,DC=ad,DC=example,DC=com">
+                    </div>
+                    <div class="form-group">
+                        <label>Join-Benutzer</label>
+                        <input type="text" id="pm-domain_user" placeholder="svc_join">
+                    </div>
+                    <div class="form-group">
+                        <label>Join-Passwort</label>
+                        <input type="password" id="pm-domain_password" placeholder="Domain-Join Passwort eingeben">
+                        <label id="pm-clear-dompwd-wrap" style="display:none; align-items:center; gap:6px; margin-top:4px; font-size:0.8rem; color:var(--warning); cursor:pointer;">
+                            <input type="checkbox" id="pm-clear_domain_password"> Gespeichertes Join-Passwort entfernen
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Package Selector -->
+            <div class="form-group full" style="border-top:1px solid var(--border); padding-top:14px; margin-top:4px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                    <label style="font-size:0.9rem; color:var(--accent);">📦 Ausgewählte Pakete aus dem Feed (<span id="pm-pkg-count">1</span>):</label>
+                    <div id="pm-bundle-buttons" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+                </div>
+                <div id="pm-selected-chips" class="chip-list" style="margin-bottom:12px;"></div>
+
+                <div class="pkg-picker-bar">
+                    <input type="text" id="pm-pkg-search" placeholder="🔎 Paket im Katalog suchen &amp; anklicken zum Hinzufügen/Entfernen..." oninput="debouncedLoadProfilePicker()">
+                    <select id="pm-pkg-cat" onchange="loadProfilePicker()">
+                        <option value="">Alle 41 Kategorien</option>
+                    </select>
+                </div>
+                <div id="pm-pkg-grid" class="pkg-grid"></div>
+            </div>
+
+            <div class="form-group full">
+                <label>Optionales eigenes PowerShell Post-Install-Snippet (läuft am Ende von FirstBoot als Admin)</label>
+                <textarea id="pm-custom_post_ps1" rows="3" class="mono" placeholder="# Beispiel: powercfg -change -standby-timeout-ac 0"></textarea>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn" onclick="closeModal('profile-modal')">Abbrechen</button>
+            <button class="btn btn-primary" onclick="saveProfileModal()">💾 Profil speichern</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: PREVIEW & LOGS -->
+<div id="preview-modal" class="modal-backdrop">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 id="preview-modal-title">👁️ Konfigurations-Vorschau &amp; Live-Staging-Log</h3>
+            <button class="btn btn-sm" onclick="closeModal('preview-modal')">✕</button>
+        </div>
+        <div style="display:flex; gap:8px; margin-bottom:12px;">
+            <button class="btn btn-sm btn-primary" onclick="showPreviewPane('logs')">📜 Live-Log</button>
+            <button class="btn btn-sm" onclick="showPreviewPane('xml')">📄 autounattend.xml</button>
+            <button class="btn btn-sm" onclick="showPreviewPane('ps1')">⚡ Invoke-Stage.ps1</button>
+            <button class="btn btn-sm" style="margin-left:auto;" onclick="copyCurrentPreview()">📋 In Zwischenablage kopieren</button>
+        </div>
+        <pre id="preview-content" class="code-preview"></pre>
+    </div>
+</div>
+
+<!-- MODAL: RMM TARGET CREATE / EDIT -->
+<div id="rmm-modal" class="modal-backdrop">
+    <div class="modal" style="max-width:680px;">
+        <div class="modal-header">
+            <h3 id="rmm-modal-title">🎯 RMM-Ziel konfigurieren</h3>
+            <button class="btn btn-sm" onclick="closeModal('rmm-modal')">✕</button>
+        </div>
+        <input type="hidden" id="rm-id">
+        <div class="form-grid">
+            <div class="form-group">
+                <label>Anzeigename *</label>
+                <input type="text" id="rm-name" placeholder="z.B. rmm.example.com">
+            </div>
+            <div class="form-group">
+                <label>RMM &amp; Repo Basis-URL *</label>
+                <input type="text" id="rm-choco_base_url" placeholder="https://rmm.example.com">
+            </div>
+            <div class="form-group">
+                <label>Exklusive Chocolatey Source-ID *</label>
+                <input type="text" id="rm-choco_repo_id" placeholder="crmm">
+            </div>
+            <div class="form-group full">
+                <label>Optionaler <code>X-Bootstrap-Token</code> (<code>bt</code> aus <code>?security_status=1</code>)</label>
+                <input type="password" id="rm-rmm_bootstrap_token" placeholder="Optional: 32-stelliger Hex-HMAC-Token (leer lassen zum Behalten)">
+                <label id="rm-clear-bt-wrap" style="display:none; align-items:center; gap:6px; margin-top:4px; font-size:0.8rem; color:var(--warning); cursor:pointer;">
+                    <input type="checkbox" id="rm-clear_rmm_bootstrap_token"> Gespeicherten Bootstrap-Token entfernen
+                </label>
+            </div>
+            <div class="form-group full">
+                <label>Standorte / <code>SiteKeys</code> für das Dropdown (Format: <code>Name | SiteKey</code>, einer pro Zeile)</label>
+                <textarea id="rm-known_site_keys" rows="6" class="mono" placeholder="Hauptsitz | 203.0.113.10&#10;Filiale Nord | SITE-002"></textarea>
+                <span class="hint">Der Name vor <code>|</code> wird im Dropdown angezeigt, der Wert dahinter (z. B. Kunden-IP oder <code>SITE-002</code>) wird als <code>siteKey</code> an <code>register.aspx</code> gesendet.</span>
+            </div>
+            <div class="form-group full">
+                <label style="display:flex; align-items:center; gap:8px; color:var(--text-main); cursor:pointer;">
+                    <input type="checkbox" id="rm-is_default">
+                    ⭐ Als Standard-RMM für neue Profile &amp; Dashboard-Link festlegen
+                </label>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn" onclick="closeModal('rmm-modal')">Abbrechen</button>
+            <button class="btn btn-primary" onclick="saveRmmModal()">💾 RMM-Ziel speichern</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: BUNDLE CREATE -->
+<div id="bundle-modal" class="modal-backdrop">
+    <div class="modal" style="max-width:600px;">
+        <div class="modal-header">
+            <h3>🎁 Software-Bundle speichern</h3>
+            <button class="btn btn-sm" onclick="closeModal('bundle-modal')">✕</button>
+        </div>
+        <div class="form-grid">
+            <div class="form-group full">
+                <label>Bundle-Name *</label>
+                <input type="text" id="bm-name" placeholder="z.B. Büro Standard">
+            </div>
+            <div class="form-group full">
+                <label>Beschreibung</label>
+                <input type="text" id="bm-description" placeholder="Kurze Beschreibung">
+            </div>
+            <div class="form-group full">
+                <label>Paket-IDs aus dem Feed (leerzeichen- oder kommagetrennt) *</label>
+                <textarea id="bm-packages" rows="3" class="mono" placeholder="7zip firefox pdf24 vlc notepadplusplus"></textarea>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn" onclick="closeModal('bundle-modal')">Abbrechen</button>
+            <button class="btn btn-primary" onclick="saveBundleModal()">💾 Bundle speichern</button>
+        </div>
+    </div>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

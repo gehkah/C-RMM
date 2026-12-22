@@ -1,0 +1,13 @@
+filenames:
+  - /logs/npmplus/access.log
+  - /logs/npmplus/failed-logins.log
+labels:
+  type: npmplus
+---
+source: appsec
+name: appsec
+listen_addr: 0.0.0.0:7422
+appsec_configs:
+  - crowdsecurity/appsec-default
+labels:
+  type: appsec

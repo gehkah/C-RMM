@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_config xmlns="http://openbox.org/3.4/rc">
+  <focus><focusNew>yes</focusNew><focusLast>yes</focusLast></focus>
+  <desktops><number>1</number><popupTime>0</popupTime></desktops>
+  <!-- Every window fills the browser, dialogs stay centred -->
+  <applications>
+    <application type="normal"><decor>no</decor><maximized>yes</maximized></application>
+    <application type="dialog"><decor>no</decor><position force="yes"><x>center</x><y>center</y></position></application>
+    <!-- The main window ("RustDesk") must never cover a session ("ID - Remote Desktop - RustDesk") -->
+    <application title="* - RustDesk" type="normal"><layer>above</layer></application>
+  </applications>
+</openbox_config>

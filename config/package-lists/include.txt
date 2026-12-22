@@ -1,0 +1,3 @@
+# Packages that the daily cycle always imports and keeps up to date, in addition to the
+# TOP_PACKAGES most downloaded ones (one id per line, # starts a comment).
+# A change starts a new cycle with the next run (checked every 15 minutes), no restart needed.

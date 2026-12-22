@@ -1,0 +1,186 @@
+#!/usr/bin/env bash
+# Daily administration of a C'RMM installation
+set -euo pipefail
+cd "$(dirname "$0")"
+AUTHELIA_IMAGE=$(sed -n 's/^ *image: \(authelia\/authelia:.*\)$/\1/p' docker-compose.yml)
+USERS=data/authelia/users.yml
+TOOL_IMAGE=crmm/server:local   # built here, so backup and restore need no download
+die() { echo "ERROR: $*" >&2; exit 1; }
+volumes() { docker volume ls -q --filter label=com.docker.compose.project=crmm; }
+new_password() { # prints password and hash on two lines
+    docker run --rm "$AUTHELIA_IMAGE" authelia crypto hash generate argon2 --random --random.length 20 --random.charset alphanumeric --no-confirm \
+        | tr -d '\r' | sed -n 's/^Random Password: //p; s/^Digest: //p'
+}
+case "${1:-help}" in
+status) docker compose ps -a;;
+logs) shift; docker compose logs --tail 200 "$@";;
+user)
+    name=${3:-}
+    [[ "$name" =~ ^[a-z0-9][a-z0-9._-]{0,31}$ ]] || die "usage: rmmctl user add|password|remove NAME [EMAIL] (name in lower case)"
+    case "${2:-}" in
+    add)
+        mail=${4:-}; [[ "$mail" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$ ]] || die "e-mail address missing"
+        grep -qF "  \"$name\":" "$USERS" && die "user $name exists"
+        mapfile -t pw < <(new_password); [ ${#pw[@]} = 2 ] || die "could not create a password"
+        sed -i 's/^users: {}$/users:/' "$USERS"
+        printf '  "%s":\n    displayname: "%s"\n    password: "%s"\n    email: "%s"\n' "$name" "$name" "${pw[1]}" "$mail" >> "$USERS"
+        echo "Password: ${pw[0]}";;
+    password)
+        grep -qF "  \"$name\":" "$USERS" || die "unknown user $name"
+        mapfile -t pw < <(new_password); [ ${#pw[@]} = 2 ] || die "could not create a password"
+        awk -v u="  \"$name\":" -v h="${pw[1]}" '$0==u{f=1} f&&/^    password:/{$0="    password: \"" h "\"";f=0} {print}' "$USERS" > "$USERS.new"
+        cat "$USERS.new" > "$USERS"; rm -f "$USERS.new"
+        echo "Password: ${pw[0]}";;
+    remove)
+        awk -v u="  \"$name\":" '$0==u{s=1;next} /^  "/{s=0} !s{print}' "$USERS" > "$USERS.new"
+        grep -q '^  "' "$USERS.new" || { rm -f "$USERS.new"; die "the last user cannot be removed"; }
+        cat "$USERS.new" > "$USERS"; rm -f "$USERS.new";;
+    *) die "usage: rmmctl user add|password|remove NAME [EMAIL]";;
+    esac;;
+otp) [ -f data/authelia/notification.txt ] && cat data/authelia/notification.txt || echo "No code has been requested yet.";;
+enroll)
+    . <(grep -E '^RMM_DOMAIN=' .env)
+    token=$(docker compose exec -T rmm curl -fsS 'http://127.0.0.1:8080/register.aspx?security_status=1' | sed -n 's/.*"bootstrapToken":"\([0-9a-f]*\)".*/\1/p')
+    [ -n "$token" ] || die "server is not ready"
+    cat <<TXT
+Windows (elevated PowerShell):
+  Set-ExecutionPolicy Bypass -Scope Process -Force; iex ((New-Object System.Net.WebClient).DownloadString('https://$RMM_DOMAIN/install-windows.ps1'))
+Debian, Ubuntu, Proxmox VE:
+  curl -fsSL -H "X-Bootstrap-Token: $token" "https://$RMM_DOMAIN/register.aspx?linux_install=1" | sudo bash
+Synology DSM (root shell):
+  curl -fsSL -H "X-Bootstrap-Token: $token" "https://$RMM_DOMAIN/register.aspx?syno_install=1" | sh
+TXT
+    ;;
+push) # own packages: copied into the worker one by one, see dashboard/Publish-OwnPackage.ps1
+    shift; harden=""; files=()
+    for a in "$@"; do case "$a" in --harden) harden=-Harden;; *) [ -f "$a" ] || die "file not found: $a"; files+=("$a");; esac; done
+    [ ${#files[@]} -gt 0 ] || die "usage: rmmctl push [--harden] FILE.nupkg [FILE.nupkg ...]"
+    rc=0
+    for f in "${files[@]}"; do
+        echo "==> $f"
+        docker compose exec -T worker sh -c 'mkdir -p /data/tmp && f=/data/tmp/push.$$.nupkg && cat > "$f" && LD_LIBRARY_PATH=/app/server /opt/pwsh/pwsh -NoLogo -NoProfile -NonInteractive -File /app/dashboard/Publish-OwnPackage.ps1 -Path "$f" $1; c=$?; rm -f "$f"; exit $c' sh "$harden" < "$f" || rc=1
+    done
+    exit $rc;;
+delete) # remove one version of a package from the feed
+    [[ "${2:-}" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ]] && [[ "${3:-}" =~ ^[0-9][0-9A-Za-z.+-]*$ ]] || die "usage: rmmctl delete ID VERSION"
+    docker compose exec -T worker sh -c 'LD_LIBRARY_PATH=/app/server exec /opt/pwsh/pwsh -NoLogo -NoProfile -NonInteractive -File /app/dashboard/Publish-OwnPackage.ps1 -DeleteId "$1" -DeleteVersion "$2"' sh "$2" "$3";;
+rustdesk-client)
+    docker compose exec -T worker sh -c 'LD_LIBRARY_PATH=/app/server exec /opt/pwsh/pwsh -NoLogo -NoProfile -NonInteractive -File /app/dashboard/Build-RustDeskClient.ps1 -Version "$1"' sh "${2:-latest}"
+    echo "Windows: update rustdesk-managed in the dashboard. Linux agents update themselves within an hour.";;
+android)
+    grep -q '^COMPOSE_PROFILES=.*android' .env || {
+        [ "${2:-}" = --accept-sdk-license ] || die "The build downloads the Android SDK from Google. Read https://developer.android.com/studio/terms, then run: rmmctl android --accept-sdk-license"
+        sed -i -E 's/^COMPOSE_PROFILES=(.+)$/COMPOSE_PROFILES=\1,android/; s/^COMPOSE_PROFILES=$/COMPOSE_PROFILES=android/' .env
+    }
+    docker compose build android-builder
+    docker compose run --rm android-builder;;
+ca) docker compose exec -T proxy cat /data/caddy/pki/authorities/local/root.crt;;
+npmplus)
+    . <(grep -E '^(NPMPLUS_UI_PORT|ADMIN_EMAIL|NPMPLUS_ADMIN_PASSWORD)=' .env)
+    echo "https://127.0.0.1:${NPMPLUS_UI_PORT:-81} (reach it through an SSH tunnel: ssh -L 8181:127.0.0.1:${NPMPLUS_UI_PORT:-81} root@VM, then https://127.0.0.1:8181)"
+    echo "$ADMIN_EMAIL / $NPMPLUS_ADMIN_PASSWORD   (first password; after changing it keep NPMPLUS_ADMIN_PASSWORD in .env up to date)";;
+npmplus-setup) # token on standard input or asked, never as an argument
+    grep -q '^EDGE=npmplus$' .env || die "this installation does not use NPMplus"
+    token=${CLOUDFLARE_API_TOKEN:-}
+    if [ -t 0 ]; then read -rsp "Cloudflare API token (empty = keep the certificate settings): " token; echo; elif [ -z "$token" ]; then token=$(cat); fi
+    [[ "$token" =~ ^[A-Za-z0-9_-]*$ ]] || die "this does not look like a Cloudflare API token"
+    . <(grep -E '^(ADMIN_EMAIL|NPMPLUS_ADMIN_PASSWORD|RMM_DOMAIN|AUTH_DOMAIN|REMOTE_DOMAIN|COOKIE_DOMAIN)=' .env)
+    printf '%s\n' "$ADMIN_EMAIL" "$NPMPLUS_ADMIN_PASSWORD" "$COOKIE_DOMAIN" "$RMM_DOMAIN,$AUTH_DOMAIN,$REMOTE_DOMAIN" "$token" |
+        docker compose exec -T worker sh -c 'LD_LIBRARY_PATH=/app/server exec /opt/pwsh/pwsh -NoLogo -NoProfile -NonInteractive -File /app/dashboard/Setup-NPMplus.ps1';;
+bans) docker compose exec -T crowdsec cscli decisions list; docker compose exec -T crowdsec cscli allowlists list;;
+ban|unban|allow|disallow)
+    [[ "${2:-}" =~ ^[0-9a-fA-F.:]+(/[0-9]{1,3})?$ ]] || die "usage: rmmctl $1 ADDRESS"
+    cs() { docker compose exec -T crowdsec cscli "$@"; }
+    kind=--ip; [[ "$2" != */* ]] || kind=--range
+    case "$1" in
+    ban) cs decisions add $kind "$2" --duration "${3:-24h}" --reason "rmmctl ban";;
+    unban) cs decisions delete $kind "$2";;
+    allow) # never banned and not checked by the firewall; also lifts an existing ban
+        cs allowlists inspect crmm >/dev/null 2>&1 || cs allowlists create crmm -d "Own networks" >/dev/null
+        cs allowlists add crmm "$2"; cs decisions delete $kind "$2" >/dev/null 2>&1 || true;;
+    disallow) cs allowlists remove crmm "$2";;
+    esac
+    echo "Active in about 10 seconds.";;
+package)
+    [[ "${2:-}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] && [[ "${3:-}" =~ ^(|--offline|--online)$ ]] || die "usage: rmmctl package ID [--offline|--online]"
+    docker compose exec -T worker sh -c 'umask 077; LD_LIBRARY_PATH=/app/server exec /opt/pwsh/pwsh -NoLogo -NoProfile -NonInteractive -File /app/dashboard/Process-RepoPackageQueue.ps1 -PackageId "$1" -Mode "$2"' sh "$2" "$(case "${3:-}" in --offline) echo offline;; --online) echo online;; *) echo auto;; esac)";;
+prune) # deletes old versions, see dashboard/Remove-OldVersions.ps1
+    shift; keep=-1; dry=""
+    for a in "$@"; do case "$a" in --dry-run) dry=-DryRun;; *) [[ "$a" =~ ^[1-9][0-9]?$ ]] || die "usage: rmmctl prune [COUNT] [--dry-run]"; keep=$a;; esac; done
+    docker compose exec -T worker sh -c 'LD_LIBRARY_PATH=/app/server exec /opt/pwsh/pwsh -NoLogo -NoProfile -NonInteractive -File /app/dashboard/Remove-OldVersions.ps1 -Keep "$1" $2' sh "$keep" "$dry";;
+packages) # state of the daily package cycle
+    docker compose exec -T worker /opt/pwsh/pwsh -NoLogo -NoProfile -NonInteractive -Command '
+        $a = "/data/webroot/App_Data"
+        function Read-J($f) { if (Test-Path "$a/$f") { Get-Content "$a/$f" -Raw | ConvertFrom-Json -AsHashtable } }
+        $s = Read-J imported-packages.json; $c = Read-J package-cycle.json; $f = Read-J package-failed.json; $ps = Read-J package-settings.json
+        $topTxt = if ($ps -and "$($ps.topPackages)" -ne "") { "$($ps.topPackages) (set in the dashboard by $($ps.changedBy))" } else { $env:TOP_PACKAGES }
+        "Imported packages:  $(if ($s) { $s.Count } else { 0 }), own: $(if ($s) { @($s.Values | Where-Object { $_.mode -eq "own" }).Count } else { 0 })  (TOP_PACKAGES=$topTxt, updates from $(if ($env:PACKAGE_REFRESH_HOUR) { "$($env:PACKAGE_REFRESH_HOUR):00" } else { "off" }))"
+        if ($c) { "Cycle of $($c.day):  $(if ($c.next -lt 0) { "done" } elseif ($null -eq $c.list) { "reading the list" } else { "$($c.next) of $(@($c.list).Count) checked" })" } else { "Cycle:              not started yet" }
+        if (Test-Path "$a/upstream-pause") { $u = [long](Get-Content "$a/upstream-pause" -Raw); if ([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() -lt $u) { "PAUSED until $([DateTimeOffset]::FromUnixTimeSeconds($u).ToLocalTime().ToString("HH:mm")): the community repository answered HTTP 403/429" } }
+        if ($f -and $f.Count) { "Failed:             $($f.Count), tried again automatically:"; $f.Keys | Sort-Object | ForEach-Object { $e = $f[$_]; if ($e -is [hashtable]) { "  $_ $($e.version): $($e.error)" } else { "  $_ $e" } } }
+        $m = (Read-J package-dependencies.json).missing
+        if ($m -and $m.Count) { "Missing in the feed: $($m.Count) dependencies, tried again automatically:"; $m.Keys | Sort-Object | ForEach-Object { "  $_ (needed by $($m[$_].neededBy)): $($m[$_].error)" } }'
+    echo "Log: ./rmmctl logs worker";;
+ad-rollout)
+    . <(grep -E '^RMM_DOMAIN=' .env)
+    token=$(docker compose exec -T rmm curl -fsS 'http://127.0.0.1:8080/register.aspx?security_status=1' | sed -n 's/.*"bootstrapToken":"\([0-9a-f]*\)".*/\1/p')
+    [ -n "$token" ] || die "server is not ready"
+    cat <<TXT
+On a domain controller or a management server with the ActiveDirectory module, as domain administrator (PowerShell 5.1):
+  [Net.ServicePointManager]::SecurityProtocol = 3072
+  Invoke-WebRequest -UseBasicParsing https://$RMM_DOMAIN/ad-rollout.ps1 -OutFile .\\ad-rollout.ps1
+  .\\ad-rollout.ps1 -BootstrapToken $token -WhatIf        # only shows the computers
+  .\\ad-rollout.ps1 -BootstrapToken $token
+Options: -SearchBase "OU=...", -IncludeServers, -ServersOnly, -ComputerName PC1,PC2, -InstallTask, see docs/OPERATIONS.md
+TXT
+    ;;
+cve-login) echo "http://127.0.0.1:$(sed -n 's/^CVE_UI_PORT=//p' .env | grep . || echo 8443) (reach it through an SSH tunnel)"; echo "admin / $(sed -n 's/^CVE_ADMIN_PASSWORD=//p' .env)";;
+backup)
+    umask 077; dir=${2:-backups}; mkdir -p "$dir"; out="$(cd "$dir" && pwd)/crmm-$(date +%Y%m%d-%H%M%S).tar.gz"
+    mounts=(); for v in $(volumes); do mounts+=(-v "$v:/b/volumes/${v#crmm_}:ro"); done
+    running=$(docker compose ps --services --status running)
+    trap '[ -z "$running" ] || docker compose start $running >/dev/null 2>&1' EXIT
+    docker compose stop >/dev/null 2>&1   # consistent SQLite files
+    docker run --rm "${mounts[@]}" -v "$PWD/.env:/b/env:ro" -v "$PWD/secrets:/b/secrets:ro" -v "$PWD/data:/b/data:ro" --network none --user 0 --entrypoint tar "$TOOL_IMAGE" -C /b -czf - . > "$out.part" || { rm -f "$out.part"; die "backup failed"; }
+    mv "$out.part" "$out"
+    echo "Backup: $out"
+    echo "It contains all secrets. Store it encrypted.";;
+restore)
+    [ -f "${2:-}" ] || die "usage: rmmctl restore ARCHIVE   (into an empty installation)"
+    [ -z "$(volumes)" ] && [ ! -f .env ] || die "this installation already contains data, refusing to overwrite it"
+    umask 077; tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+    tar -C "$tmp" -xzf "$2"
+    cp "$tmp/env" .env; cp -a "$tmp/secrets" "$tmp/data" .
+    docker compose build proxy && docker compose create --build >/dev/null
+    for d in "$tmp"/volumes/*; do docker run --rm -v "crmm_$(basename "$d"):/v" -v "$d:/s:ro" --network none --user 0 --entrypoint cp "$TOOL_IMAGE" -a /s/. /v/; done
+    docker compose up -d;;
+update)
+    [ ! -d .git ] || git pull --ff-only
+    docker compose pull --ignore-buildable && docker compose build --pull proxy && docker compose build --pull && docker compose up -d --remove-orphans;;
+*) cat <<'USAGE'
+Usage: ./rmmctl COMMAND
+  status | logs [SERVICE]           state and log output
+  enroll                            commands to connect Windows, Linux and Synology clients
+  otp                               one-time code for registering a second factor
+  user add NAME EMAIL               create a login, prints the password
+  user password NAME                set a new random password
+  user remove NAME
+  push [--harden] FILE.nupkg ...    publish own packages in the internal feed, --harden = add chocolateyBeforeModify.ps1
+  delete ID VERSION                 remove one version of a package from the feed
+  prune [COUNT] [--dry-run]         delete old versions, keep the COUNT newest per package (default KEEP_VERSIONS)
+  package ID [--offline|--online]   import a community package, --offline = including the vendor installer
+  packages                          state of the daily package cycle (most downloaded packages, updates, pauses)
+  ad-rollout                        commands to install the agent on all computers of a Windows domain
+  rustdesk-client [VERSION]         package the newest (or given) RustDesk release for the clients
+  android [--accept-sdk-license]    build the Android app, download it in the dashboard
+  ca                                print the root certificate (only with --tls internal)
+  bans                              list banned and allowed addresses
+  ban ADDRESS [DURATION] | unban ADDRESS
+  allow ADDRESS | disallow ADDRESS  addresses that are never banned, e.g. your office
+  npmplus | npmplus-setup           address and login of NPMplus | set up hosts and certificate again
+  cve-login                         address and login of the CVE scanner interface
+  backup [DIRECTORY] | restore ARCHIVE
+  update                            pull, rebuild and restart
+USAGE
+;;
+esac

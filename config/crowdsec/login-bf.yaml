@@ -1,0 +1,12 @@
+type: leaky
+name: crmm/login-bf
+description: "Password or one-time code guessing at the login page"
+filter: "evt.Meta.service == 'http' && evt.Meta.http_verb == 'POST' && evt.Meta.http_status in ['401', '403'] && (evt.Meta.http_path startsWith '/api/firstfactor' || evt.Meta.http_path startsWith '/api/secondfactor')"
+groupby: evt.Meta.source_ip
+capacity: 8
+leakspeed: 60s
+blackhole: 5m
+labels:
+  service: http
+  type: bruteforce
+  remediation: true

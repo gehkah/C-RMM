@@ -1,0 +1,17 @@
+{
+	admin off
+	auto_https disable_redirects
+	default_sni {$STAGER_SERVER_IP}
+	skip_install_trust
+}
+
+{$STAGER_NAMES} {
+	tls internal
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		-Server
+	}
+	reverse_proxy 127.0.0.1:{$STAGER_HTTP_PORT}
+}

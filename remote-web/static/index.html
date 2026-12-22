@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,interactive-widget=resizes-content">
+<link rel="icon" href="/static/favicon.ico"><title>__BRAND__ Fernwartung</title>
+<link rel="stylesheet" href="/static/style.css">
+<script type="module" src="/static/client.js"></script></head>
+<body>
+<div id="screen"></div>
+<nav id="bar">
+  <button id="toggle" title="Menü" aria-label="Menü">☰</button>
+  <div id="menu" hidden>
+    <span id="host"></span>
+    <button id="keyboard">Tastatur</button>
+    <button id="clip">Zwischenablage</button>
+    <button id="full">Vollbild</button>
+    <a href="__DASHBOARD__">Dashboard</a>
+    <button id="end" class="danger">Sitzung beenden</button>
+  </div>
+</nav>
+<dialog id="clipbox"><p>Text für die Zwischenablage der Sitzung</p><textarea id="cliptext" rows="8"></textarea>
+  <form method="dialog"><button>Schliessen</button><button id="clipsend" class="primary">Übernehmen</button></form></dialog>
+<textarea id="touch" autocapitalize="off" autocomplete="off" spellcheck="false" aria-hidden="true" tabindex="-1"></textarea>
+<div id="status" class="box"><p id="statustext">Sitzung wird gestartet …</p><button id="again" hidden>Neu verbinden</button></div>
+</body></html>

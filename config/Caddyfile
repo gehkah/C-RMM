@@ -1,0 +1,90 @@
+# One rule set for all edge variants (EDGE in .env):
+#   caddy    = this proxy is the edge: port 443, own certificates, CrowdSec
+#   npmplus  = the bundled NPMplus is the edge and forwards plain HTTP to this proxy
+#   external = the same behind a reverse proxy on another machine
+{
+	{$ACME_EMAIL}
+	admin off
+	# Only port 443 is open: certificates are validated over TLS-ALPN, there is no listener on port 80
+	auto_https disable_redirects
+	cert_issuer acme {
+		disable_http_challenge
+	}
+	servers {
+		protocols h1 h2
+		trusted_proxies static {$TRUSTED_PROXY}
+		trusted_proxies_strict
+		client_ip_headers X-Forwarded-For
+	}
+	order crowdsec first
+	order appsec after crowdsec
+	order abort first
+	crowdsec {
+		api_url http://crowdsec:8080
+		api_key {$CROWDSEC_API_KEY}
+		ticker_interval 10s
+		appsec_url http://crowdsec:7422
+		# A stopped CrowdSec must not cut off the clients. Known bans stay active meanwhile.
+		appsec_fail_open
+	}
+}
+
+import /etc/caddy/edge/{$EDGE:caddy}.caddy
+
+(common) {
+	{$CADDY_TLS}
+	header -Server
+	header Strict-Transport-Security "max-age=31536000"
+	# Behind another proxy nobody but that proxy may connect
+	@foreign not remote_ip {$ALLOWED_PEERS}
+	abort @foreign
+	# Pass on only the verified address. Other proxies append to the header, so a client could put a false one in front.
+	request_header X-Forwarded-For {client_ip}
+	import guard
+}
+
+{$SITE_SCHEME}{$AUTH_DOMAIN} {
+	import common
+	encode zstd gzip
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy authelia:9091
+}
+
+{$SITE_SCHEME}{$RMM_DOMAIN} {
+	import common
+	encode zstd gzip
+
+	# Package feed: read access for the clients. Publishing only works inside the Docker network (./rmmctl push).
+	@feed path /chocolatey /chocolatey/*
+	handle @feed {
+		@write not method GET HEAD
+		respond @write 403
+		reverse_proxy feed:8080
+	}
+
+	# Pages for people: login with second factor
+	@ui path / /result.html /catalog.html
+	handle @ui {
+		forward_auth authelia:9091 {
+			uri /api/authz/forward-auth
+		}
+		reverse_proxy rmm:8080 {
+			header_up X-Real-IP {client_ip}
+		}
+	}
+
+	# Agent and API endpoints: every handler checks agent secret, token or login session itself
+	handle {
+		request_body {
+			max_size 8MB
+		}
+		reverse_proxy rmm:8080 {
+			header_up X-Real-IP {client_ip}
+		}
+	}
+}
+
+# Remote control, only if REMOTE_DOMAIN is set (matches no file otherwise)
+import /etc/caddy/sites/{$REMOTE_STATE}-remote.caddy*

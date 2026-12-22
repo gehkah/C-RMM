@@ -1,0 +1,36 @@
+[
+  {
+    "step_title": "__RMM_BRAND_NAME__ — Synology NAS Anbindung",
+    "items": [
+      {
+        "type": "textfield",
+        "desc": "Eindeutiger Gerätename im RMM-Dashboard (dringend empfohlen, falls das NAS lokal noch 'DiskStation' oder 'NAS' heisst):",
+        "subitems": [
+          {
+            "key": "pkgwizard_host_override",
+            "desc": "RMM-Hostname (z. B. OFFICE-NAS01)",
+            "defaultValue": "",
+            "validator": {
+              "allowBlank": true,
+              "regex": {
+                "expr": "/^[A-Za-z0-9._-]{0,62}$/",
+                "errorText": "Nur Buchstaben, Zahlen, Bindestrich, Unterstrich und Punkt erlaubt."
+              }
+            }
+          }
+        ]
+      },
+      {
+        "type": "textfield",
+        "desc": "Standort-Kürzel (SiteKey) zur festen Standort-Zuordnung im RMM (leer lassen für automatische WAN-IP-Erkennung):",
+        "subitems": [
+          {
+            "key": "pkgwizard_site_key",
+            "desc": "Standort / SiteKey (optional)",
+            "defaultValue": ""                                                                
+          }
+        ]
+      }
+    ]
+  }
+]

@@ -1,0 +1,36 @@
+# Remote control in the browser: login with second factor, the user name comes only from the login service
+{$SITE_SCHEME}{$REMOTE_DOMAIN} {
+	import common
+
+	# RustDesk clients reach the RustDesk server over WebSocket, so no further port is needed.
+	# No login here: RustDesk checks the server key and encrypts end to end.
+	handle /ws/id {
+		# 21120 = rustdesk-gateway, the server itself (21118) does not let devices register over WebSocket
+		reverse_proxy {$RUSTDESK_WS_HOST:rustdesk-id}:21120 {
+			header_up X-Real-IP {client_ip}
+		}
+	}
+	handle /ws/relay {
+		reverse_proxy {$RUSTDESK_WS_HOST:rustdesk-id}:21119 {
+			header_up X-Real-IP {client_ip}
+		}
+	}
+	# Clients look for the API of the commercial server here. Quiet answers, nothing is stored.
+	handle /api/sysinfo {
+		respond "SYSINFO_UPDATED" 200
+	}
+	handle /api/* {
+		respond "{}" 200
+	}
+
+	handle {
+		route {
+			request_header -Remote-User
+			forward_auth authelia:9091 {
+				uri /api/authz/forward-auth
+				copy_headers Remote-User
+			}
+			reverse_proxy remote-web:8080
+		}
+	}
+}

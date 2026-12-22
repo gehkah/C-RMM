@@ -1,0 +1,40 @@
+name: crmm-stager
+# Both containers use the host network: PXE needs DHCP broadcasts (UDP 67/4011), TFTP (UDP 69) and SMB (TCP 445).
+services:
+  stager:
+    build: .
+    image: crmm/stager:local
+    init: true
+    restart: unless-stopped
+    network_mode: host
+    cap_add: [NET_ADMIN, NET_BIND_SERVICE, NET_RAW]
+    environment:
+      TZ: ${TZ:-UTC}
+      STAGER_HTTP_PORT: ${STAGER_HTTP_PORT:-8080}
+      STAGER_SERVER_IP: ${STAGER_SERVER_IP:?run ./install.sh first}
+      STAGER_INTERFACE: ${STAGER_INTERFACE:-}
+      STAGER_ADMIN_USER: ${STAGER_ADMIN_USER:-admin}
+      STAGER_ADMIN_PASSWORD: ${STAGER_ADMIN_PASSWORD:?run ./install.sh first}
+      RMM_BASE_URL: ${RMM_BASE_URL:?run ./install.sh first}
+    volumes:
+      - ./data:/data
+    logging: &logging
+      driver: json-file
+      options: { max-size: 20m, max-file: "3" }
+
+  # HTTPS for the admin interface (own CA)
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      STAGER_NAMES: ${STAGER_SERVER_IP}${STAGER_DOMAIN:+, ${STAGER_DOMAIN}}
+      STAGER_SERVER_IP: ${STAGER_SERVER_IP}
+      STAGER_HTTP_PORT: ${STAGER_HTTP_PORT:-8080}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    logging: *logging
+
+volumes:
+  caddy:

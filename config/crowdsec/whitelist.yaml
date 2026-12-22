@@ -1,0 +1,12 @@
+# Normal traffic of agents must never ban a customer network behind one address
+name: crmm/agent-traffic
+description: "Package feed requests and unapproved or unknown agents"
+whitelist:
+  reason: "normal agent traffic"
+  expression:
+    # Chocolatey asks for many packages and versions, also for ones that do not exist
+    - "evt.Meta.service == 'http' && evt.Meta.http_verb in ['GET', 'HEAD'] && evt.Meta.http_path startsWith '/chocolatey/'"
+    # Agents in quarantine or with an old token keep asking until somebody approves them
+    - "evt.Meta.service == 'http' && evt.Meta.http_status in ['401', '403', '404'] && (evt.Meta.http_path startsWith '/jobs.aspx' || evt.Meta.http_path startsWith '/register.aspx')"
+    # RustDesk clients without a valid server key or login
+    - "evt.Meta.service == 'http' && (evt.Meta.http_path startsWith '/ws/' || evt.Meta.http_path startsWith '/api/sysinfo' || evt.Meta.http_path == '/api/heartbeat')"

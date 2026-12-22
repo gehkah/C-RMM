@@ -1,0 +1,52 @@
+#!/bin/sh
+PKG_NAME="crmm"
+PKG_DIR="${SYNOPKG_PKGDEST:-/var/packages/${PKG_NAME}/target}"
+VAR_DIR="${SYNOPKG_PKGVAR:-/var/packages/${PKG_NAME}/var}"
+mkdir -p "${VAR_DIR}" 2>/dev/null || true
+chmod 700 "${VAR_DIR}" 2>/dev/null || true
+
+find_py() {
+    for c in /usr/bin/python3 /usr/local/bin/python3 /var/packages/Python3k/target/usr/local/bin/python3 /var/packages/py3k/target/usr/local/bin/python3 /usr/bin/python; do
+        [ -x "$c" ] && { echo "$c"; return 0; }
+    done
+    command -v python3 2>/dev/null || command -v python 2>/dev/null
+}
+
+PY_EXE="$(find_py || true)"
+WIZ_HOST="${pkgwizard_host_override:-}"
+WIZ_SITE="${pkgwizard_site_key:-}"
+
+if [ -n "${PY_EXE}" ]; then
+    "${PY_EXE}" - "${VAR_DIR}/config.json" "${WIZ_SITE}" "${WIZ_HOST}" <<'PYWIZ'
+import io, json, os, sys
+cfg_path, sk, ho = sys.argv[1], sys.argv[2].strip(), sys.argv[3].strip()
+d = {}
+if os.path.isfile(cfg_path):
+    try:
+        with io.open(cfg_path, "rb") as f:
+            d = json.loads(f.read().decode("utf-8", errors="ignore"))
+        if not isinstance(d, dict):
+            d = {}
+    except Exception:
+        d = {}
+if sk and not sk.startswith("__SYNO_"):
+    d["siteKey"] = sk
+if ho:
+    d["hostOverride"] = ho.upper()
+raw = json.dumps(d, ensure_ascii=False, indent=2)
+if not isinstance(raw, bytes):
+    raw = raw.encode("utf-8")
+with io.open(cfg_path, "wb") as f:
+    f.write(raw)
+try:
+    os.chmod(cfg_path, 0o600)
+except Exception:
+    pass
+PYWIZ
+fi
+
+# Unter DSM 5.2 / DSM 6.x laeuft postinst direkt als root -> sofort vollwertigen Root-Updater verankern!
+if [ "$(id -u)" -eq 0 ] && [ -x "${PKG_DIR}/bin/enable-root.sh" ]; then
+    "${PKG_DIR}/bin/enable-root.sh" --force-copy >/dev/null 2>&1 || true
+fi
+exit 0

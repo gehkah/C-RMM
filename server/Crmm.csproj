@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Crmm</RootNamespace>
+    <AssemblyName>Crmm</AssemblyName>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <!-- SYSLIB0014/0021/0023/0041: request handlers still use the classic HttpWebRequest/RNG APIs, which work unchanged on .NET 10 -->
+    <NoWarn>$(NoWarn);SYSLIB0014;SYSLIB0021;SYSLIB0023;SYSLIB0041;CS0168;CS0219;CS0414;CS0169;CS1030</NoWarn>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Data.SQLite" Version="2.0.5" />
+    <PackageReference Include="SourceGear.sqlite3" Version="3.53.4" />
+  </ItemGroup>
+</Project>

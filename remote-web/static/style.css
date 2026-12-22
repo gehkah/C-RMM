@@ -1,0 +1,15 @@
+html,body{margin:0;height:100%;background:#0b1120;color:#e2e8f0;font:15px/1.5 system-ui,sans-serif;overflow:hidden}
+#screen{position:fixed;inset:0}
+.box{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);width:min(440px,86vw);box-sizing:border-box;background:#1e293b;border:1px solid #334155;border-radius:10px;padding:22px 26px;text-align:center}
+.box h1{font-size:1.2rem;margin:0 0 8px}
+button,.button,#menu a{font:inherit;color:#e2e8f0;background:#334155;border:0;border-radius:6px;padding:7px 12px;cursor:pointer;text-decoration:none;display:inline-block}
+.button,.primary{background:#01a0e2;color:#0f172a;font-weight:600}
+.danger{background:#b91c1c}
+#bar{position:fixed;left:8px;bottom:8px;display:flex;gap:6px;align-items:end}
+#toggle{opacity:.45}#toggle:hover,#toggle:focus{opacity:1}
+#menu{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#1e293bf2;border:1px solid #334155;border-radius:8px;padding:8px}
+#host{font-weight:600;padding:0 6px}
+[hidden]{display:none!important}
+dialog{background:#1e293b;color:inherit;border:1px solid #334155;border-radius:10px;width:min(480px,86vw)}
+#cliptext{width:100%;box-sizing:border-box;background:#0b1120;color:inherit;border:1px solid #334155;border-radius:6px;font:13px monospace}
+#touch{position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px}

@@ -1,0 +1,50 @@
+# Values come from .env (Authelia template filter). Secrets are read from files, see docker-compose.yml.
+theme: dark
+server:
+  address: tcp://0.0.0.0:9091/
+  asset_path: /assets/
+log:
+  level: info
+totp:
+  issuer: {{ env "RMM_DOMAIN" }}
+webauthn:
+  display_name: "{{ env "RMM_BRAND_NAME" }}"
+authentication_backend:
+  password_reset:
+    disable: true
+  file:
+    path: /data/users.yml
+    watch: true
+    password:
+      algorithm: argon2
+access_control:
+  default_policy: deny
+  rules:
+    - domain:
+        - {{ env "RMM_DOMAIN" }}
+        {{- if env "REMOTE_DOMAIN" }}
+        - {{ env "REMOTE_DOMAIN" }}
+        {{- end }}
+      policy: two_factor
+session:
+  cookies:
+    - name: authelia_session
+      domain: {{ env "COOKIE_DOMAIN" }}
+      authelia_url: https://{{ env "AUTH_DOMAIN" }}
+      default_redirection_url: https://{{ env "RMM_DOMAIN" }}/result.html
+      same_site: lax
+      inactivity: 1h
+      expiration: 12h
+      remember_me: 30d
+regulation:
+  max_retries: 5
+  find_time: 5m
+  ban_time: 15m
+storage:
+  local:
+    path: /data/db.sqlite3
+# One-time codes for registering a second factor are written to a file: ./rmmctl otp
+# For e-mail delivery replace this block by "smtp:", see the Authelia documentation.
+notifier:
+  filesystem:
+    filename: /data/notification.txt

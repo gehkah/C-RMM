@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+  <metadata>
+    <id>crmm-desktop-help</id>
+    <version>$version$</version>
+    <title>Desktop info and help button</title>
+    <authors>C'RMM contributors</authors>
+    <description>Shows device information on the Windows desktop and a button with which users request remote support. Needs crmm-agent 3.2 or newer.</description>
+  </metadata>
+  <files>
+    <file src="tools/**" target="tools" />
+  </files>
+</package>

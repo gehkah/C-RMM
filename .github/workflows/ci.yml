@@ -1,0 +1,61 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shell scripts
+        run: |
+          for f in rmmctl $(git ls-files '*.sh'); do
+            if head -1 "$f" | grep -q bash; then bash -n "$f"; else sh -n "$f"; fi
+          done
+      - name: Python
+        run: git ls-files -z '*.py' | xargs -0 python3 -m py_compile
+      - name: PowerShell
+        shell: pwsh
+        run: |
+          $bad = 0
+          foreach ($f in git ls-files '*.ps1') {
+            $e = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f), [ref]$null, [ref]$e)
+            foreach ($x in $e) { $bad++; Write-Host "${f}:$($x.Extent.StartLineNumber) $($x.Message)" }
+          }
+          exit [int]($bad -gt 0)
+  cve-scanner:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cve-scanner
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+  stager:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t stager-test stager
+      - run: docker run --rm --user root --entrypoint sh -v "$PWD/stager:/src:ro" stager-test -c 'cp -r /src /tmp/s && cd /tmp/s && python3 tests/verify_stager.py'
+  images:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: server, args: "--target rmm ." }
+          - { name: agent-builder, args: "--target agent-builder ." }
+          - { name: cve-scanner, args: "cve-scanner" }
+          - { name: remote-web, args: "remote-web" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build ${{ matrix.name }}
+        run: docker build ${{ matrix.args }}

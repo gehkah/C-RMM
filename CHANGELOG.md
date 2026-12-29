@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 (2026-12-29)
+
+- Fixed: the package import identifies itself as `CRMM`; the community repository answers the default user agent of PowerShell with HTTP 403, so no updates arrived. The reason of a refusal is now in the worker log
+- Dashboard warns if the daily package cycle has not finished for more than 36 hours
+
 ## 0.1.0 (first public pre-release, 2026-12-29)
 
 - Security: names of packages reported by an agent can no longer run code in the dashboard; the server only accepts real package names
@@ -49,5 +54,3 @@
 - Proxmox VMs are matched to their device entries by SMBIOS UUID and MAC address
 - Docker cockpit shows the container names of every stack; Docker jobs of a host wait in a queue (up to 15) instead of being refused
 - Windows agent reads the RustDesk ID only from RustDesk's own configuration, so a reinstalled client reports its new ID instead of an old cached one
-- Fixed: the package import identifies itself as `CRMM`; the community repository answers the default user agent of PowerShell with HTTP 403, so no updates arrived. The reason of a refusal is now in the worker log
-- Dashboard warns if the daily package cycle has not finished for more than 36 hours

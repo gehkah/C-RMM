@@ -19,6 +19,7 @@ x-rmm-env: &rmm-env
   REMOTE_TICKET_KEY: ${REMOTE_TICKET_KEY:-}
   RMM_ZABBIX_TOKEN: ${ZABBIX_TOKEN:-}
   RMM_SOURCE_URL: ${RMM_SOURCE_URL:-}
+  RMM_RELEASEVAULT: ${RV_SECRET_KEY:+on}
 
 x-hardening: &hardening
   restart: unless-stopped
@@ -44,6 +45,7 @@ services:
       AUTH_DOMAIN: ${AUTH_DOMAIN}
       REMOTE_DOMAIN: ${REMOTE_DOMAIN:-}
       REMOTE_STATE: ${REMOTE_DOMAIN:+on}
+      RELEASEVAULT_STATE: ${RV_SECRET_KEY:+on}
       CADDY_TLS: ${CADDY_TLS:-}
       ACME_EMAIL: ${ACME_EMAIL:-}
     volumes:
@@ -266,6 +268,35 @@ services:
       - /tmp:noexec,nosuid,size=64m
       - /home/infracve:noexec,nosuid,size=16m,uid=1000,gid=1000
 
+  # Optional, switched on by ./rmmctl releasevault: versions own projects and rolls them out, reachable below /rv
+  releasevault:
+    <<: *hardening
+    profiles: [releasevault]
+    build: ./releasevault
+    image: crmm/releasevault:local
+    environment:
+      TZ: ${TZ:-UTC}
+      RV_BRAND_NAME: ${RMM_BRAND_NAME:-C'RMM}
+      RV_PUBLIC_URL: https://${RMM_DOMAIN}/rv
+      RV_SECRET_KEY: ${RV_SECRET_KEY:-}
+      # People come from Authelia. Only the proxy may state who is signed in.
+      RV_PROXY_AUTH: "true"
+      RV_PROXY_AUTH_ROLE: ${RV_DEFAULT_ROLE:-admin}
+      RV_TRUSTED_PROXIES: ${DOCKER_NET_PREFIX:-172.30.250}.2
+      RV_MAX_UPLOAD_MB: 1024
+    volumes:
+      - rv_data:/data
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 1g
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
   # Remote control (profile "rustdesk"): RustDesk server and RustDesk client in the browser.
   # With an existing RustDesk server use profile "remote-web" instead.
   # Common network of the three RustDesk services. It belongs to none of them, so each one can restart without cutting off the others.
@@ -371,3 +402,4 @@ volumes:
   crowdsec_data:
   rustdesk_data:
   android_keys:
+  rv_data:

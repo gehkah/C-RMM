@@ -72,6 +72,7 @@ The rule applies to all devices of the location, including those approved later.
 | --- | --- |
 | Sending e-mail | **📍 Locations** → *SMTP* |
 | Android app | `sudo ./rmmctl android --accept-sdk-license` |
+| Version and roll out your own projects | `sudo ./rmmctl releasevault`, see [operations guide](OPERATIONS.md#crmm-vault) |
 | Zabbix alerts | [Operations guide](OPERATIONS.md#zabbix) |
 | Scan servers, firewalls and hypervisors | [CVE scanner](../cve-scanner/README.md) |
 
@@ -124,7 +125,7 @@ Restarts and actions on VMs expire quickly on purpose, so that they do not run d
 | control or migrate VMs | **🟧 Proxmox & VMs** on the card of the host |
 | update Docker stacks | **Docker** on the card. Mark important stacks as critical or lock them first |
 | move a device to another location | *Location* on the card |
-| reconnect a reinstalled device | *Location* on the card → reset the secret |
+| reconnect a reinstalled device | *Location* on the card → reset the secret, then approve it again in the quarantine after its next heartbeat |
 
 ### Windows clients update themselves on Fridays
 

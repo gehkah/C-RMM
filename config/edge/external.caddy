@@ -1,8 +1,9 @@
 # CrowdSec in this proxy: known attackers are refused, requests are checked by the web application firewall
 (guard) {
 	crowdsec
-	# The feed only answers GET and HEAD; large packages must not pass through the firewall
-	@inspect not path /chocolatey /chocolatey/*
+	# The feed only answers GET and HEAD; large packages must not pass through the firewall.
+	# Uploads to ReleaseVault contain source code, which looks like an attack.
+	@inspect not path /chocolatey /chocolatey/* /rv/api/v1/projects/*/releases
 	appsec @inspect
 	log {
 		output file /var/log/caddy/access.log {

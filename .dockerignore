@@ -4,6 +4,7 @@ data
 secrets
 backups
 cve-scanner
+releasevault
 docs
 **/bin
 **/obj

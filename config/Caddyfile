@@ -64,6 +64,9 @@ import /etc/caddy/edge/{$EDGE:caddy}.caddy
 		reverse_proxy feed:8080
 	}
 
+	# ReleaseVault below /rv, only if it is switched on (matches no file otherwise)
+	import /etc/caddy/sites/{$RELEASEVAULT_STATE}-releasevault.caddy*
+
 	# Pages for people: login with second factor
 	@ui path / /result.html /catalog.html
 	handle @ui {

@@ -39,7 +39,7 @@ try:
 except ImportError:
     HAS_POSIX_PTY = False
 
-AGENT_VERSION = "1.8.0"
+AGENT_VERSION = "1.8.1"
 TENANT_NAME = "__RMM_BRAND_NAME__"
 SERVER_BASE_URL = "__RMM_BASE_URL__"
 SERVICE_NAME = "crmm-agent"
@@ -3102,6 +3102,338 @@ def perform_self_update(host_name, secret, job):
     return True, "Linux RMM-Agent erfolgreich auf Version {0} aktualisiert (SHA256: {1}...).".format(new_ver, actual_sha[:12]), True
 
 
+# =============================================================================
+# Vorgaenger-OS-Altlasten: Pakete, die nach einem Major-Upgrade (z. B. Debian 11 -> 12 -> 13,
+# PVE 7 -> 8 -> 9) installiert blieben, aber in keiner aktiven APT-Quelle mehr existieren.
+# Ein APT-Upgrade behebt deren CVEs nie; nur Entfernen hilft. Entfernt wird nur, was alle
+# Pruefungen besteht (als Abhaengigkeit installiert oder Bibliothek, Schutzliste, kein Dienst,
+# nicht von laufenden Prozessen geladen, APT-Trockenlauf zieht nichts anderes mit).
+# Im Zweifel gilt ein Paket als NICHT entfernbar.
+# =============================================================================
+_OBSOLETE_PROTECTED_RE = re.compile(
+    r"^(?:"
+    r"crmm-agent|rustdesk(?:-.*)?|"
+    r"systemd(?:-.*)?|libsystemd0|libsystemd-shared|udev|libudev1|"
+    r"apt(?:-utils|-transport-https)?|dpkg(?:-.*)?|debconf(?:-.*)?|"
+    r"libc6(?:-.*)?|libgcc-s1|libstdc\+\+6|base-files|base-passwd|"
+    r"bash|dash|coreutils|util-linux|login|passwd|sudo|adduser|gpgv|"
+    r"openssh-(?:server|client|sftp-server)|ssh|ca-certificates|openssl|"
+    r"grub(?:-.*|2.*)|initramfs-tools(?:-.*)?|linux-image-.*|linux-headers-.*|"
+    r"ifupdown2?|iproute2|netbase|nftables|iptables|ufw|tailscale.*|wireguard.*|zerotier.*|"
+    r"proxmox-.*|pve-.*|libpve-.*|qemu-.*|lxc(?:-.*|fs)?|corosync.*|"
+    r"zfs-.*|zfsutils-linux|libzfs.*|libnvpair.*|libuutil.*|libzpool.*|"
+    r"ceph.*|lvm2.*|dmsetup|mdadm|multipath-tools|open-iscsi|nfs-.*|samba|winbind|"
+    r"docker(?:-.*|\.io)?|containerd(?:\.io)?|podman.*|kube.*|"
+    r"wazuh-.*|zabbix-.*|crowdsec.*|authelia.*|nginx.*|apache2.*|"
+    r"mariadb-.*|mysql-.*|postgresql.*|redis.*|openjdk-.*|temurin-.*|veeam.*|pbs-.*"
+    r")$"
+)
+# Ohne '+': die Auftragswarteschlange von C'RMM nimmt in packageId kein '+' an
+_OBSOLETE_PURGE_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,99}$")
+_OBSOLETE_SCAN_BUDGET_SEC = 60
+_OBSOLETE_MAX_SINGLE_SIMS = 40
+
+
+def _obsolete_is_protected(pkg_name):
+    p = (pkg_name or "").strip().lower()
+    return (not p) or bool(_OBSOLETE_PROTECTED_RE.match(p))
+
+
+def _dpkg_pkg_files(pkg_name):
+    """Dateiliste eines installierten Pakets aus /var/lib/dpkg/info (mit und ohne :arch). None, wenn unlesbar."""
+    p = (pkg_name or "").strip()
+    info_dir = "/var/lib/dpkg/info"
+    lists = []
+    try:
+        for fn in os.listdir(info_dir):
+            if fn == p + ".list" or (fn.startswith(p + ":") and fn.endswith(".list")):
+                lists.append(os.path.join(info_dir, fn))
+    except Exception:
+        return None
+    files = []
+    for lf in lists:
+        try:
+            with open(lf, "r", encoding="utf-8", errors="ignore") as f:
+                for raw_ln in f:
+                    s = raw_ln.strip()
+                    if s:
+                        files.append(s)
+        except Exception:
+            return None
+    return files
+
+
+def _pkg_files_ship_service(files):
+    for s in files:
+        if s.startswith("/etc/init.d/") and s != "/etc/init.d/":
+            return True
+        if (s.startswith("/lib/systemd/system/") or s.startswith("/usr/lib/systemd/system/")) and (
+            s.endswith(".service") or s.endswith(".socket") or s.endswith(".timer")
+        ):
+            return True
+    return False
+
+
+def _collect_loaded_paths():
+    """Alle Dateien, die laufende Prozesse geladen haben (Bibliotheken aus /proc/*/maps, Programme aus /proc/*/exe)."""
+    loaded = set()
+    try:
+        pids = [d for d in os.listdir("/proc") if d.isdigit()]
+    except Exception:
+        return None
+    for pid in pids:
+        try:
+            loaded.add(os.readlink("/proc/{0}/exe".format(pid)).replace(" (deleted)", ""))
+        except Exception:
+            pass
+        try:
+            with open("/proc/{0}/maps".format(pid), "r", encoding="utf-8", errors="ignore") as f:
+                for ln in f:
+                    idx = ln.find("/")
+                    if idx >= 0:
+                        loaded.add(ln[idx:].strip().replace(" (deleted)", ""))
+        except Exception:
+            pass
+    return loaded
+
+
+def _pkg_in_use(files, loaded_paths):
+    """True, wenn ein laufender Prozess eine Datei des Pakets geladen hat. Ohne /proc-Daten: True (vorsichtig)."""
+    if loaded_paths is None:
+        return True
+    for s in files:
+        if ".so" not in s and "/bin/" not in s and "/sbin/" not in s and "/libexec/" not in s:
+            continue
+        if s in loaded_paths:
+            return True
+        try:
+            if os.path.realpath(s) in loaded_paths:
+                return True
+        except Exception:
+            pass
+    return False
+
+
+def _parse_apt_sim_removed(sim_output):
+    """Pakete, die 'apt-get -s purge/autoremove' entfernen wuerde. None bei Essential-Warnung oder ohne Ausgabe."""
+    if sim_output is None:
+        return None
+    low = sim_output.lower()
+    if "essential packages will be removed" in low or "potentially harmful" in low:
+        return None
+    removed = set()
+    for ln in sim_output.splitlines():
+        s = ln.strip()
+        if s.startswith("Purg ") or s.startswith("Remv "):
+            parts = s.split()
+            if len(parts) >= 2:
+                tok = parts[1].split(":", 1)[0].strip().lower()
+                if tok:
+                    removed.add(tok)
+    return removed
+
+
+def _apt_local_only_packages(candidates):
+    """
+    Bestaetigt per 'apt-cache policy', dass keine aktive Quelle das Paket mehr anbietet.
+    Schlaegt die Abfrage fehl, gilt das Paket als NICHT obsolet (keine falschen Altlasten im Dashboard).
+    """
+    cand_list = sorted(set(c for c in candidates if c))
+    confirmed = set()
+    if not cand_list or not shutil.which("apt-cache"):
+        return confirmed
+    for idx in range(0, len(cand_list), 120):
+        chunk = cand_list[idx:idx + 120]
+        rc_p, out_p = run_cmd(["apt-cache", "policy"] + chunk, timeout=30)
+        if rc_p != 0 or not out_p:
+            continue
+        cur_pkg = ""
+        has_remote = False
+        installed_ver = ""
+
+        def _flush():
+            if cur_pkg and cur_pkg in chunk and installed_ver and installed_ver != "(none)" and not has_remote:
+                confirmed.add(cur_pkg)
+
+        for raw_ln in out_p.splitlines():
+            if not raw_ln.strip():
+                continue
+            if not raw_ln.startswith(" ") and raw_ln.rstrip().endswith(":"):
+                _flush()
+                cur_pkg = raw_ln.strip()[:-1].split(":", 1)[0].strip().lower()
+                has_remote = False
+                installed_ver = ""
+                continue
+            s = raw_ln.strip()
+            if s.startswith("Installed:"):
+                installed_ver = s.split(":", 1)[1].strip()
+            elif re.match(r"^\d+\s+(?:https?|ftp|file|copy|mirror\+\w+|tor\+\w+|cdrom):", s):
+                has_remote = True
+        _flush()
+    return confirmed
+
+
+def detect_apt_obsolete_packages(installed_meta, budget_sec=_OBSOLETE_SCAN_BUDGET_SEC):
+    """
+    installed_meta: {paketname: {"essential": "yes"|""}} der installierten Pakete.
+    Liefert (obsolete, safe_purge): alle Altlasten und die Teilmenge, die gefahrlos entfernt werden kann.
+    """
+    if not installed_meta or not shutil.which("apt-get") or not shutil.which("apt"):
+        return set(), set()
+    deadline = time.time() + max(10, budget_sec)
+
+    raw = set()
+    rc_o, out_o = run_cmd(["apt", "list", "~o"], timeout=40)
+    if rc_o == 0 and out_o and "/" in out_o:
+        lines = out_o.splitlines()
+    else:
+        # apt < 2.0 kennt das Muster ~o nicht
+        rc_i, out_i = run_cmd(["apt", "list", "--installed"], timeout=60)
+        lines = [ln for ln in (out_i or "").splitlines() if "[installed,local]" in ln] if rc_i == 0 else []
+    for ln in lines:
+        s = ln.strip()
+        if not s or "/" not in s or s.lower().startswith(("listing", "warning")):
+            continue
+        name = s.split("/", 1)[0].split(":", 1)[0].strip().lower()
+        if name in installed_meta:
+            raw.add(name)
+    if not raw:
+        return set(), set()
+
+    obsolete = _apt_local_only_packages(raw)
+    if not obsolete:
+        return set(), set()
+
+    loaded_paths = _collect_loaded_paths()
+    auto_installed = set()
+    rc_a, out_a = run_cmd(["apt-mark", "showauto"], timeout=30)
+    if rc_a == 0 and out_a:
+        auto_installed = set(ln.strip().split(":", 1)[0].lower() for ln in out_a.splitlines() if ln.strip())
+    candidates = set()
+    for pkg in obsolete:
+        pmeta = installed_meta.get(pkg) or {}
+        if pmeta.get("essential") == "yes":
+            continue
+        # Nur Abhaengigkeiten, die APT selbst installiert hat, oder Bibliotheken. Ein von Hand
+        # installiertes Programm (z. B. Hersteller-.deb ohne Paketquelle) entfernt der Agent nie.
+        section = (pmeta.get("section") or "").split("/")[-1]
+        if pkg not in auto_installed and section not in ("libs", "oldlibs"):
+            continue
+        if _obsolete_is_protected(pkg) or not _OBSOLETE_PURGE_NAME_RE.match(pkg):
+            continue
+        files = _dpkg_pkg_files(pkg)
+        if files is None or _pkg_files_ship_service(files) or _pkg_in_use(files, loaded_paths):
+            continue
+        candidates.add(pkg)
+    if not candidates:
+        return obsolete, set()
+
+    ordered = sorted(candidates)
+    rc_sim, out_sim = run_cmd(["apt-get", "-s", "purge"] + ordered, timeout=40)
+    sim_removed = _parse_apt_sim_removed(out_sim) if rc_sim == 0 else None
+    if sim_removed is not None and sim_removed and sim_removed.issubset(candidates):
+        return obsolete, set(candidates)
+
+    # Mindestens ein Kandidat wuerde etwas anderes mitziehen: einzeln pruefen (mit Zeitbudget)
+    safe = set()
+    for pkg in ordered[:_OBSOLETE_MAX_SINGLE_SIMS]:
+        if time.time() > deadline:
+            break
+        rc_one, out_one = run_cmd(["apt-get", "-s", "purge", pkg], timeout=15)
+        rem_one = _parse_apt_sim_removed(out_one) if rc_one == 0 else None
+        if rem_one and rem_one.issubset(candidates):
+            safe.add(pkg)
+    return obsolete, safe
+
+
+def _read_installed_meta():
+    meta = {}
+    rc_q, out_q = run_cmd(["dpkg-query", "-W", "-f=${db:Status-Status}\t${Package}\t${Essential}\t${Section}\n"], timeout=30)
+    if rc_q == 0 and out_q:
+        for ln in out_q.splitlines():
+            pts = ln.rstrip("\r\n").split("\t")
+            if len(pts) >= 2 and pts[0].strip().lower() == "installed" and pts[1].strip():
+                meta[pts[1].strip().lower()] = {
+                    "essential": pts[2].strip().lower() if len(pts) >= 3 else "",
+                    "section": pts[3].strip().lower() if len(pts) >= 4 else "",
+                }
+    return meta
+
+
+def run_apt_obsolete_purge_job(host_name, secret, cfg, job, action, req_tokens, apt_env):
+    """Auftrag 'apt_obsolete_purge <paket> ...': prueft live erneut und entfernt nur bestaetigte Altlasten."""
+    req_pkgs = []
+    for t in req_tokens:
+        if t not in req_pkgs:
+            req_pkgs.append(t)
+    if action != "uninstall" or not req_pkgs:
+        report_job_complete(host_name, secret, job, False, "Ungueltiger Auftrag zur Altlasten-Bereinigung.")
+        return
+
+    live_meta = _read_installed_meta()
+    live_obs, live_safe = detect_apt_obsolete_packages(live_meta, budget_sec=120)
+    to_purge = [p for p in req_pkgs if p in live_meta and p in live_safe]
+    gone = [p for p in req_pkgs if p not in live_meta]
+    blocked = [p for p in req_pkgs if p in live_meta and p not in live_safe]
+
+    log_parts = []
+    if gone:
+        log_parts.append("[INFO] Bereits entfernt: " + ", ".join(gone))
+    if blocked:
+        log_parts.append(
+            "[SICHERHEITS-STOPP] Nicht als gefahrlos entfernbare Altlast bestaetigt (aktive Quelle, Dienst, "
+            "von laufendem Prozess geladen oder Abhaengigkeit): " + ", ".join(blocked) + ". Nichts entfernt."
+        )
+        report_job_complete(host_name, secret, job, False, "\n".join(log_parts))
+        return
+    if not to_purge:
+        report_job_complete(host_name, secret, job, True, "\n".join(log_parts) or "Nichts zu tun.")
+        return
+
+    rc_sim, out_sim = run_cmd(["apt-get", "-s", "purge"] + to_purge, timeout=40)
+    sim_rem = _parse_apt_sim_removed(out_sim) if rc_sim == 0 else None
+    if not sim_rem or not sim_rem.issubset(live_safe):
+        extra = sorted((sim_rem or set()) - live_safe)
+        log_parts.append(
+            "[SICHERHEITS-STOPP] APT-Trockenlauf wuerde weitere Pakete entfernen ({0}). Nichts entfernt.\n\n{1}".format(
+                ", ".join(extra) if extra else "Trockenlauf fehlgeschlagen", out_sim or ""
+            )
+        )
+        report_job_complete(host_name, secret, job, False, "\n".join(log_parts))
+        return
+
+    rc_prg, out_prg = run_cmd(["apt-get", "purge", "-y", "-o", "DPkg::Lock::Timeout=180"] + to_purge,
+                              timeout=900, extra_env=apt_env)
+    log_parts.append("[apt-get purge " + " ".join(to_purge) + "]\n" + (out_prg or ""))
+    ok_prg = (rc_prg == 0)
+
+    if ok_prg:
+        # autoremove nur, wenn es ausschliesslich Altlasten entfernen wuerde (sonst nur melden)
+        rc_asim, out_asim = run_cmd(["apt-get", "-s", "autoremove", "--purge"], timeout=40)
+        auto_rem = _parse_apt_sim_removed(out_asim) if rc_asim == 0 else None
+        if auto_rem:
+            loaded_now = _collect_loaded_paths()
+            unsafe = sorted(
+                p for p in auto_rem
+                if p not in live_obs or _obsolete_is_protected(p)
+                or (_dpkg_pkg_files(p) is None) or _pkg_files_ship_service(_dpkg_pkg_files(p) or [])
+                or _pkg_in_use(_dpkg_pkg_files(p) or [], loaded_now)
+            )
+            if unsafe:
+                log_parts.append(
+                    "[INFO] apt autoremove uebersprungen: es wuerde auch Pakete entfernen, die keine bestaetigten "
+                    "Altlasten sind ({0}). Bei Bedarf von Hand pruefen.".format(", ".join(unsafe))
+                )
+            else:
+                rc_ar, out_ar = run_cmd(["apt-get", "autoremove", "--purge", "-y", "-o", "DPkg::Lock::Timeout=120"],
+                                        timeout=600, extra_env=apt_env)
+                log_parts.append("[apt-get autoremove --purge]\n" + (out_ar or ""))
+
+    hist = "OS-Altlasten entfernt ({0}): {1}".format(", ".join(to_purge), "erfolgreich" if ok_prg else "fehlgeschlagen")
+    _, _, pend = send_heartbeat(host_name, secret, cfg, action_text=hist, do_apt_update=False)
+    report_job_complete(host_name, secret, job, ok_prg, "\n\n".join(log_parts), reboot_req_str=pend.get("rebootRequired"))
+
+
 def perform_cve_scan(host_name, secret):
     log_msg("Starte lokalen Linux/Proxmox SBOM-Scan fuer CVE-Pruefung...")
     os_rel = {}
@@ -3148,6 +3480,17 @@ def perform_cve_scan(host_name, secret):
                         "version": parts[1].strip(),
                         "source": src_p or parts[0].strip(),
                     })
+
+    # Altlasten markieren; ein Fehler hier darf den CVE-Scan nie verhindern
+    try:
+        obs_set, safe_set = detect_apt_obsolete_packages(_read_installed_meta())
+        for item in dpkg_pkgs:
+            p_low = item["pkg"].lower()
+            if p_low in obs_set:
+                item["obsolete"] = True
+                item["obsoleteSafePurge"] = p_low in safe_set
+    except Exception as ex:
+        log_msg("Altlasten-Erkennung uebersprungen: {0}".format(ex))
 
     sbom_obj = {
         "host": host_name,
@@ -8462,6 +8805,11 @@ def execute_job(host_name, secret, cfg, job):
     tokens = [t.strip().lower() for t in pkg_id.split() if t.strip()]
     if not tokens or any(not re.match(r"^[a-z0-9][a-z0-9.+_-]{0,99}$", t) for t in tokens):
         report_job_complete(host_name, secret, job, False, "Ungueltiger APT-Paketname: {0}".format(pkg_id))
+        return
+
+    # 7a. Vorgaenger-OS-Altlasten entfernen (aus dem CVE-Popup)
+    if tokens[0] == "apt_obsolete_purge":
+        run_apt_obsolete_purge_job(host_name, secret, cfg, job, action, tokens[1:], apt_env)
         return
 
     if action == "uninstall":

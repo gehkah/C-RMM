@@ -74,6 +74,33 @@ android)
     }
     docker compose build android-builder
     docker compose run --rm android-builder;;
+releasevault) # own projects with versions, diffs and rollout below https://<RMM_DOMAIN>/rv/
+    [ -f .env ] || die "run ./install.sh first"
+    [ -z "$(tail -c1 .env)" ] || echo >> .env
+    # The key encrypts stored credentials: never replace an existing one
+    grep -q '^RV_SECRET_KEY=.' .env || { sed -i '/^RV_SECRET_KEY=$/d' .env; echo "RV_SECRET_KEY=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')" >> .env; }
+    grep -q '^COMPOSE_PROFILES=' .env || echo "COMPOSE_PROFILES=" >> .env
+    grep -qE '^COMPOSE_PROFILES=(.*,)?releasevault(,|$)' .env ||
+        sed -i -E 's/^COMPOSE_PROFILES=(.+)$/COMPOSE_PROFILES=\1,releasevault/; s/^COMPOSE_PROFILES=$/COMPOSE_PROFILES=releasevault/' .env
+    docker compose build releasevault
+    docker compose up -d --wait releasevault
+    docker compose up -d proxy worker rmm
+    # The configuration is a mounted file, a changed one is only read at the start
+    docker compose restart proxy
+    domain=$(sed -n 's/^RMM_DOMAIN=//p' .env)
+    if grep -q '^EDGE=npmplus$' .env; then
+        # Uploads contain source code, which the web application firewall of NPMplus takes for an attack
+        conf=data/npmplus/custom_nginx/server_proxy.conf
+        mkdir -p "${conf%/*}"
+        grep -qs crmm_releasevault "$conf" || cat >> "$conf" <<CONF
+
+# Written by rmmctl releasevault: no firewall for uploads, ReleaseVault checks the token itself
+set \$crmm_releasevault "\$host\$request_uri";
+if (\$crmm_releasevault ~ "^${domain//./\\.}/rv/api/v1/projects/[a-z0-9_-]+/releases\$") { set \$crowdsec_disable_appsec 1; }
+CONF
+        docker compose exec -T npmplus nginx -t && docker compose exec -T npmplus nginx -s reload || die "NPMplus does not accept $conf"
+    fi
+    echo "C'RMM Vault: https://$domain/rv/";;
 ca) docker compose exec -T proxy cat /data/caddy/pki/authorities/local/root.crt;;
 npmplus)
     . <(grep -E '^(NPMPLUS_UI_PORT|ADMIN_EMAIL|NPMPLUS_ADMIN_PASSWORD)=' .env)
@@ -136,12 +163,15 @@ TXT
     ;;
 cve-login) echo "http://127.0.0.1:$(sed -n 's/^CVE_UI_PORT=//p' .env | grep . || echo 8443) (reach it through an SSH tunnel)"; echo "admin / $(sed -n 's/^CVE_ADMIN_PASSWORD=//p' .env)";;
 backup)
-    umask 077; dir=${2:-backups}; mkdir -p "$dir"; out="$(cd "$dir" && pwd)/crmm-$(date +%Y%m%d-%H%M%S).tar.gz"
-    mounts=(); for v in $(volumes); do mounts+=(-v "$v:/b/volumes/${v#crmm_}:ro"); done
+    shift; skip='^$'; dir=backups
+    for a in "$@"; do case "$a" in --no-feed) skip='^crmm_feed_data$';; -*) die "usage: rmmctl backup [--no-feed] [DIRECTORY]";; *) dir=$a;; esac; done
+    umask 077; mkdir -p "$dir"; out="$(cd "$dir" && pwd)/crmm-$(date +%Y%m%d-%H%M%S).tar.gz"
+    mounts=(); for v in $(volumes | grep -v "$skip"); do mounts+=(-v "$v:/b/volumes/${v#crmm_}:ro"); done
     running=$(docker compose ps --services --status running)
     trap '[ -z "$running" ] || docker compose start $running >/dev/null 2>&1' EXIT
     docker compose stop >/dev/null 2>&1   # consistent SQLite files
-    docker run --rm "${mounts[@]}" -v "$PWD/.env:/b/env:ro" -v "$PWD/secrets:/b/secrets:ro" -v "$PWD/data:/b/data:ro" --network none --user 0 --entrypoint tar "$TOOL_IMAGE" -C /b -czf - . > "$out.part" || { rm -f "$out.part"; die "backup failed"; }
+    # No log: Docker would write the whole archive a second time into the log of the container, several times as large
+    docker run --rm --log-driver none "${mounts[@]}" -v "$PWD/.env:/b/env:ro" -v "$PWD/secrets:/b/secrets:ro" -v "$PWD/data:/b/data:ro" --network none --user 0 --entrypoint tar "$TOOL_IMAGE" -C /b -czf - . > "$out.part" || { rm -f "$out.part"; die "backup failed. Not enough space? Leave out the packages with --no-feed or use another DIRECTORY"; }
     mv "$out.part" "$out"
     echo "Backup: $out"
     echo "It contains all secrets. Store it encrypted.";;
@@ -173,13 +203,15 @@ Usage: ./rmmctl COMMAND
   ad-rollout                        commands to install the agent on all computers of a Windows domain
   rustdesk-client [VERSION]         package the newest (or given) RustDesk release for the clients
   android [--accept-sdk-license]    build the Android app, download it in the dashboard
+  releasevault                      switch on C'RMM Vault: own projects with versions, diffs and rollout (/rv/)
   ca                                print the root certificate (only with --tls internal)
   bans                              list banned and allowed addresses
   ban ADDRESS [DURATION] | unban ADDRESS
   allow ADDRESS | disallow ADDRESS  addresses that are never banned, e.g. your office
   npmplus | npmplus-setup           address and login of NPMplus | set up hosts and certificate again
   cve-login                         address and login of the CVE scanner interface
-  backup [DIRECTORY] | restore ARCHIVE
+  backup [--no-feed] [DIRECTORY]    --no-feed = without the packages of the internal feed
+  restore ARCHIVE
   update                            pull, rebuild and restart
 USAGE
 ;;

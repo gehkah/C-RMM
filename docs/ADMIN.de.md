@@ -72,6 +72,7 @@ Die Regel gilt für alle Geräte des Standorts, auch für später freigegebene. 
 | --- | --- |
 | E-Mail-Versand | **📍 Standorte** → *SMTP / Mail-Versand* |
 | Android-App | `sudo ./rmmctl android --accept-sdk-license` |
+| Eigene Projekte versionieren und ausrollen | `sudo ./rmmctl releasevault`, siehe [Betriebsanleitung](OPERATIONS.de.md#crmm-vault) |
 | Zabbix-Alarme | [Betriebsanleitung](OPERATIONS.de.md#zabbix) |
 | Server, Firewalls und Hypervisoren scannen | [CVE-Scanner](../cve-scanner/README.md) |
 
@@ -124,7 +125,7 @@ Neustarts und Eingriffe an VMs verfallen absichtlich schnell, damit sie nicht Ta
 | VMs steuern oder migrieren | **🟧 Proxmox & VMs** auf der Karte des Hosts |
 | Docker-Stacks aktualisieren | **Docker** auf der Karte. Wichtige Stacks vorher als kritisch markieren oder sperren |
 | ein Gerät einem anderen Standort zuordnen | *Standort* auf der Karte |
-| ein neu aufgesetztes Gerät wieder verbinden | *Standort* auf der Karte → *Secret zurücksetzen* |
+| ein neu aufgesetztes Gerät wieder verbinden | *Standort* auf der Karte → *Secret zurücksetzen*, nach dem nächsten Heartbeat in der Quarantäne neu freigeben |
 
 ### Windows-Clients aktualisieren sich freitags selbst
 

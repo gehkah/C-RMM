@@ -1,0 +1,39 @@
+# ReleaseVault below /rv, imported into the dashboard site by ./rmmctl releasevault
+
+redir /rv /rv/ 308
+
+# Agents and upload scripts: no login page, the vault checks the token of every request.
+# Only these addresses are open, everything else needs a person with a second factor.
+@rv_token {
+	path /rv/ws/agent /rv/api/v1/agent/artifacts/* /rv/api/v1/client/* /rv/downloads/* /rv/api/v1/projects/*/latest-manifest /rv/api/v1/projects/*/workspace.zip /rv/api/v1/projects/*/releases
+	header Authorization "Bearer *"
+}
+handle @rv_token {
+	uri strip_prefix /rv
+	request_header -Remote-*
+	request_body {
+		max_size 1100MB
+	}
+	reverse_proxy releasevault:8080 {
+		header_up X-Forwarded-For {client_ip}
+	}
+}
+
+handle /rv/* {
+	route {
+		# The user name comes only from the login service
+		request_header -Remote-*
+		forward_auth authelia:9091 {
+			uri /api/authz/forward-auth
+			copy_headers Remote-User Remote-Name Remote-Email
+		}
+		uri strip_prefix /rv
+		request_body {
+			max_size 1100MB
+		}
+		reverse_proxy releasevault:8080 {
+			header_up X-Forwarded-For {client_ip}
+			header_up -Authorization
+		}
+	}
+}

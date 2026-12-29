@@ -165,6 +165,8 @@ Create a backup, adjust the lines in `.env` and run `./install.sh`. The names st
 
 Daily at 02:00: `0 2 * * * root cd /opt/crmm && ./rmmctl backup /mnt/backup` in `/etc/cron.d/crmm`. Old archives are not deleted.
 
+`./rmmctl backup --no-feed` leaves out the internal package feed, which is often the largest part. After a restore the feed is empty: import community packages again and publish your own packages (`.nupkg`) with `./rmmctl push`. Keep a separate copy of your own packages.
+
 **The archive contains all secrets**, including the key of the encrypted database fields. Store it encrypted and separate from the server. Practise the restore on a test VM at least every six months.
 
 ## Updates
@@ -252,6 +254,16 @@ Linux, Proxmox and Synology devices have a terminal with `root` rights directly 
 ### Android app
 
 `./rmmctl android` rebuilds the app. After that, every `./rmmctl update` does this automatically if something has changed. The signing key is in the volume `android_keys` and is part of the backup. **If it is lost, the app must be reinstalled on every phone.**
+
+### C'RMM Vault
+
+`sudo ./rmmctl releasevault` switches the module on. It is then available at `https://rmm.example.com/rv/` and in the dashboard through **📦 Vault**. It versions your own projects, shows diff and change note, and puts a release on a target system on **commit**. Interface and [manual](../releasevault/HANDBUCH.md) are German only.
+
+- People sign in through Authelia. New accounts get the role in `RV_DEFAULT_ROLE` in `.env` (default `admin`; `viewer`, `editor` and `releaser` are possible).
+- Target systems need their own agent, the interface shows the command.
+- Never change `RV_SECRET_KEY`, stored credentials would be lost.
+- With the bundled NPMplus nothing else is needed: the command excludes only the upload address from its web application firewall (`data/npmplus/custom_nginx/server_proxy.conf`).
+- Your own proxy (`EDGE=external`) must pass WebSockets and allow uploads up to 1 GB.
 
 ### Logo
 

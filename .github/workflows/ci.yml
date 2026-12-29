@@ -55,6 +55,8 @@ jobs:
           - { name: agent-builder, args: "--target agent-builder ." }
           - { name: cve-scanner, args: "cve-scanner" }
           - { name: remote-web, args: "remote-web" }
+          - { name: releasevault-tests, args: "--target test releasevault" }
+          - { name: releasevault, args: "releasevault" }
     steps:
       - uses: actions/checkout@v4
       - name: Build ${{ matrix.name }}

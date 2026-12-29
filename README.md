@@ -38,10 +38,11 @@ Self-hosted remote monitoring and management for Windows, Linux, Proxmox VE, Hyp
 - Login with a second factor (Authelia), optional Zabbix alerts
 - Rollout to a whole Active Directory domain with one script
 - Optional offline packages: vendor installers are stored in your own feed, clients need no internet access
+- Optional [C'RMM Vault](docs/OPERATIONS.md#crmm-vault): versions your own projects, shows diffs and change notes, and rolls a release out to target systems with health check and automatic rollback
 - Optional [WindowsStager](docs/STAGER.md) on a separate VM: unattended Windows 11 and Server 2022 installation over the network with Secure Boot
 - Optional Android app for on-call work, compiled and signed for your domain
 
-The dashboard starts in English and can be switched to German. The Android app, the WindowsStager interface and most log messages are German only.
+The dashboard starts in English and can be switched to German. The Android app, the interfaces of WindowsStager and C'RMM Vault and most log messages are German only.
 
 ## Screenshots
 
@@ -83,6 +84,7 @@ For a test network without public DNS add `--tls internal`. `--edge npmplus` use
 | `rustdesk-id`, `rustdesk-relay`, `rustdesk-net` | RustDesk server and its common network |
 | `rustdesk-gateway` | Lets RustDesk devices register over port 443 |
 | `remote-web` | RustDesk client in the browser, one isolated session per person |
+| `releasevault` | Optional: C'RMM Vault, own projects with versions, diffs and rollout |
 | `stager/` | Optional, separate installation: WindowsStager |
 
 ## Limits of this release
@@ -92,6 +94,7 @@ For a test network without public DNS add `--tls internal`. `--edge npmplus` use
 - No audio and no file download in the browser session; no terminal for Windows.
 - One server per installation, no high availability.
 - Synology packages and the Android app are built automatically, but not yet tested on real devices in this edition. The same applies to network installation with the WindowsStager.
+- C'RMM Vault: on Windows targets the strategies `symlink` and `docker_compose` fail from the second rollout on. Use `mirror_snapshot` there.
 
 ## Licence
 

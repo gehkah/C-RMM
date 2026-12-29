@@ -1,0 +1,196 @@
+//go:build windows
+
+package platform
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	"golang.org/x/sys/windows/svc"
+)
+
+const windowsServiceName = "ReleaseVaultAgent"
+
+// AtomicSwapDirLink points linkPath to targetDir using a Windows Directory Junction (mklink /J),
+// which works reliably on NTFS without requiring Developer Mode or SeCreateSymbolicLinkPrivilege.
+func AtomicSwapDirLink(linkPath, targetDir string) error {
+	absTarget, err := filepath.Abs(targetDir)
+	if err != nil {
+		return err
+	}
+	absLink, err := filepath.Abs(linkPath)
+	if err != nil {
+		return err
+	}
+
+	// Remove existing junction/symlink safely without touching target files
+	if info, err := os.Lstat(absLink); err == nil {
+		if info.Mode()&os.ModeSymlink != 0 || info.IsDir() {
+			if err := os.Remove(absLink); err != nil {
+				// Fallback to rmdir for junctions
+				_ = exec.Command("cmd", "/C", "rmdir", absLink).Run()
+			}
+		}
+	}
+
+	out, err := exec.Command("cmd", "/C", "mklink", "/J", absLink, absTarget).CombinedOutput()
+	if err != nil {
+		// Fallback to os.Symlink
+		if symErr := os.Symlink(absTarget, absLink); symErr != nil {
+			return fmt.Errorf("mklink /J failed: %v (%s); symlink fallback: %w", err, strings.TrimSpace(string(out)), symErr)
+		}
+	}
+	return nil
+}
+
+// CreateSharedLink links a shared directory (via Junction) or file (symlink -> hardlink -> copy) into a release.
+func CreateSharedLink(sharedPath, destPath string, isDir bool) error {
+	absShared, err := filepath.Abs(sharedPath)
+	if err != nil {
+		return err
+	}
+	absDest, err := filepath.Abs(destPath)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(absDest), 0o755); err != nil {
+		return err
+	}
+	_ = os.RemoveAll(absDest)
+
+	if isDir {
+		return AtomicSwapDirLink(absDest, absShared)
+	}
+	// File: try symlink, then hardlink (works on same NTFS volume without elevated privileges), then copy
+	if err := os.Symlink(absShared, absDest); err == nil {
+		return nil
+	}
+	if err := os.Link(absShared, absDest); err == nil {
+		return nil
+	}
+	return copyFile(absShared, absDest)
+}
+
+func copyFile(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.Create(dst)
+	if err != nil {
+		return err
+	}
+	defer out.Close()
+	_, err = io.Copy(out, in)
+	return err
+}
+
+// RunShellCommand executes a command via cmd /C on Windows.
+func RunShellCommand(ctx context.Context, workDir, command string) (string, error) {
+	cmd := exec.CommandContext(ctx, "cmd", "/C", command)
+	cmd.Dir = workDir
+	var buf bytes.Buffer
+	cmd.Stdout = &buf
+	cmd.Stderr = &buf
+	err := cmd.Run()
+	return buf.String(), err
+}
+
+type winServiceHandler struct {
+	fn func(stop <-chan struct{})
+}
+
+func (h *winServiceHandler) Execute(_ []string, r <-chan svc.ChangeRequest, s chan<- svc.Status) (bool, uint32) {
+	const accepted = svc.AcceptStop | svc.AcceptShutdown
+	s <- svc.Status{State: svc.StartPending}
+	stopCh := make(chan struct{})
+	doneCh := make(chan struct{})
+	go func() {
+		defer close(doneCh)
+		h.fn(stopCh)
+	}()
+	s <- svc.Status{State: svc.Running, Accepts: accepted}
+
+	for {
+		select {
+		case c := <-r:
+			switch c.Cmd {
+			case svc.Interrogate:
+				s <- c.CurrentStatus
+			case svc.Stop, svc.Shutdown:
+				s <- svc.Status{State: svc.StopPending}
+				close(stopCh)
+				<-doneCh
+				return false, 0
+			}
+		case <-doneCh:
+			return false, 0
+		}
+	}
+}
+
+// RunAsServiceIfManaged detects if running under the Windows Service Control Manager.
+func RunAsServiceIfManaged(fn func(stop <-chan struct{})) (bool, error) {
+	isSvc, err := svc.IsWindowsService()
+	if err != nil || !isSvc {
+		return false, err
+	}
+	return true, svc.Run(windowsServiceName, &winServiceHandler{fn: fn})
+}
+
+// InstallService installs and starts ReleaseVaultAgent as a Windows Service using sc.exe.
+func InstallService(binaryPath, serverURL, token string, insecure bool) error {
+	absBin, err := filepath.Abs(binaryPath)
+	if err != nil {
+		return err
+	}
+	cfgDir := filepath.Join(os.Getenv("ProgramData"), "ReleaseVault")
+	if cfgDir == "ReleaseVault" {
+		cfgDir = filepath.Dir(absBin)
+	}
+	if err := os.MkdirAll(cfgDir, 0o755); err != nil {
+		return err
+	}
+	cfgPath := filepath.Join(cfgDir, "agent-config.json")
+	cfgData, _ := json.MarshalIndent(map[string]any{
+		"server_url":   serverURL,
+		"token":        token,
+		"insecure_tls": insecure,
+	}, "", "  ")
+	if err := os.WriteFile(cfgPath, cfgData, 0o600); err != nil {
+		return err
+	}
+
+	binCmd := fmt.Sprintf(`"%s" run --config "%s"`, absBin, cfgPath)
+	_, _ = exec.Command("sc.exe", "stop", windowsServiceName).CombinedOutput()
+	_, _ = exec.Command("sc.exe", "delete", windowsServiceName).CombinedOutput()
+
+	out, err := exec.Command("sc.exe", "create", windowsServiceName, "binPath=", binCmd, "start=", "auto", "DisplayName=", "ReleaseVault Deployment Agent").CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("sc create fehlgeschlagen (Administratorrechte erforderlich): %v (%s)", err, strings.TrimSpace(string(out)))
+	}
+	_, _ = exec.Command("sc.exe", "failure", windowsServiceName, "reset=", "86400", "actions=", "restart/5000/restart/15000/restart/30000").CombinedOutput()
+	out, err = exec.Command("sc.exe", "start", windowsServiceName).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("sc start fehlgeschlagen: %v (%s)", err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// UninstallService stops and removes the Windows Service.
+func UninstallService() error {
+	_, _ = exec.Command("sc.exe", "stop", windowsServiceName).CombinedOutput()
+	out, err := exec.Command("sc.exe", "delete", windowsServiceName).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("sc delete: %v (%s)", err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}

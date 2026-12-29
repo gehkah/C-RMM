@@ -2,6 +2,11 @@
 
 ## Unreleased (first public pre-release)
 
+- Security: names of packages reported by an agent can no longer run code in the dashboard; the server only accepts real package names
+- Security: after a reset of the host secret a device has to be approved again, before the first caller with its name was trusted
+- New optional module C'RMM Vault (`./rmmctl releasevault`): own projects with versions, diffs and change notes below `/rv/`, rollout to target systems on commit with automatic rollback
+- `./rmmctl backup --no-feed` leaves out the package feed; a backup no longer fills the disk through the container log
+- CVE popup: packages left over from an older Debian or Proxmox release (no active APT source any more) are no longer offered an APT upgrade that cannot fix them. Instead they get "🧹 Remove leftover" per row and one button for all leftovers of the host. The Linux agent (1.8.1) removes a package only if it is not on the protection list, ships no service, is not loaded by a running process and the APT dry run removes nothing else; `apt autoremove` runs only if it would remove leftovers alone. Leftovers that fail these checks are marked for manual review
 - Runs completely on Linux with Docker Compose; IIS and Chocolatey.Server are no longer needed
 - Installer, administration tool, backup and restore
 - Windows agent is compiled for the configured domain during installation

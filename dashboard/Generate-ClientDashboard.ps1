@@ -5539,6 +5539,7 @@ $fullHtml = @"
             <button type="button" id="btn-header-android-app" onclick="openAndroidAppModal()" class="nav-link" style="cursor: pointer; border-color: rgba(16, 185, 129, 0.55); background: rgba(16, 185, 129, 0.15); color: var(--em-400); font-weight: 700;" title="Android-App für diese Installation herunterladen">📱 Android App</button>
             <button type="button" onclick="openAndScrollToTopStats()" class="nav-link" style="cursor: pointer; border-color: rgba(168, 85, 247, 0.45); color: var(--pu-400);" title="Top-Upgrades, Top-Installationen &amp; Repository-Statistiken aufklappen und anzeigen">📊 Top-Statistiken</button>
             $(if ($RmmRustDeskWebUrl) { '<a href="' + $RmmRustDeskWebUrl + '/" target="rmm_remote_web" class="nav-link">🖥️ RustDesk Web</a>' })
+            $(if ($env:RMM_RELEASEVAULT -eq 'on') { '<a href="/rv/" target="rmm_releasevault" class="nav-link">📦 Vault</a>' })
         </div>
     </header>
 
@@ -9434,7 +9435,7 @@ $fullHtml = @"
                 : '';
 
             return '<div style="background: rgba(var(--rgb-s900),0.6); border: 1px solid rgba(var(--rgb-hi),0.05); padding: 8px 12px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">' +
-                   '<div><span onclick="closeHistoryModal(); jumpToHost(\'' + escapeHtml(hostName) + '\');" style="color: var(--accent); font-weight: bold; cursor: pointer; text-decoration: underline;" title="Zum Host springen">[' + escapeHtml(hostName) + ']</span> ' +
+                   '<div><span data-arg-host="' + escapeHtml(hostName) + '" onclick="closeHistoryModal(); jumpToHost(this.dataset.argHost);" style="color: var(--accent); font-weight: bold; cursor: pointer; text-decoration: underline;" title="Zum Host springen">[' + escapeHtml(hostName) + ']</span> ' +
                    '<span style="color: var(--tx-300);">' + descHtml + '</span>' + actorBadge + '</div>' +
                    '<div style="display: flex; gap: 12px; align-items: center; font-size: 0.75rem; white-space: nowrap;">' +
                    '<span style="color: var(--text-muted);">' + escapeHtml(item.createdAt || '-') + '</span>' +
@@ -10762,7 +10763,7 @@ $fullHtml = @"
                         : ('<div>Host <strong>' + safeHost + '</strong> meldet aktuell Agent <strong>v' + escapeHtml(agentVer) + '</strong> ohne aktiven lokalen Docker-Daemon (oder benötigt das Agent-Update auf <strong>v1.8.0</strong>).</div>')
                     ) +
                     '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
-                        (hasPveGuestsWithApps ? ('<button type="button" class="pve-act-btn pve-btn-orange" onclick="closeHostDockerModal();openHostPveModal(\'' + safeHost + '\', \'lxcapps\');">📦 Proxmox Gäste, LXC-Apps &amp; VM-Docker öffnen (' + (pveManagedVms.length + pveLxcCnt) + ')</button>') : '') +
+                        (hasPveGuestsWithApps ? ('<button type="button" class="pve-act-btn pve-btn-orange" data-arg-host="' + safeHost + '" onclick="closeHostDockerModal();openHostPveModal(this.dataset.argHost, \'lxcapps\');">📦 Proxmox Gäste, LXC-Apps &amp; VM-Docker öffnen (' + (pveManagedVms.length + pveLxcCnt) + ')</button>') : '') +
                         '<button type="button" class="pve-act-btn pve-btn-blue" data-dk-op="agent-upgrade" data-host="' + safeHost + '">⚡ Linux RMM-Agent auf v1.8.0 aktualisieren</button>' +
                         '<button type="button" class="pve-act-btn pve-btn-ok" data-dk-op="open-term" data-host="' + safeHost + '">&gt;_ Linux Root-Shell</button>' +
                     '</div>' +
@@ -14083,6 +14084,8 @@ $fullHtml = @"
         }
     }
 
+    // For text and attribute values only. Never put the result into the code of an inline handler: the browser decodes
+    // &#39; before it runs the code. Use data-arg-* and this.dataset there.
     function escapeHtml(value) {
         return String(value == null ? '' : value).replace(/[&<>"']/g, char => ({
             '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -18133,7 +18136,7 @@ $fullHtml = @"
     async function resetCurrentModalHostSecret() {
         var h = currentHostLocModal.host;
         if (!h) return;
-        if (!confirm('Host-Secret-Bindung für [' + h + '] in rmm.db zurücksetzen?\n\nNützlich, wenn der Dienst lokal läuft, das Gerät aber nach Neuinstallation/Klon wegen eines geänderten Registry-Secrets (HTTP 401) rot bleibt. Beim nächsten Heartbeat (ca. 45s) koppelt sich der Host automatisch neu.')) {
+        if (!confirm('Host-Secret-Bindung für [' + h + '] in rmm.db zurücksetzen?\n\nNützlich, wenn der Dienst lokal läuft, das Gerät aber nach Neuinstallation/Klon wegen eines geänderten Registry-Secrets (HTTP 401) rot bleibt. Beim nächsten Heartbeat (ca. 45s) meldet sich der Host neu und wartet dann in der Quarantäne auf deine Freigabe.')) {
             return;
         }
         try {
@@ -18146,7 +18149,7 @@ $fullHtml = @"
             var data = await res.json();
             if (res.ok && data && data.status === 'ok') {
                 closeHostLocationModal();
-                showFleetBanner('🔑 Secret-Bindung für [' + h + '] zurückgesetzt – nächster Heartbeat (~45s) koppelt den Host neu!');
+                showFleetBanner('🔑 Secret-Bindung für [' + h + '] zurückgesetzt – nach dem nächsten Heartbeat (~45s) den Host in der Quarantäne freigeben!');
             } else {
                 alert((data && data.message) ? data.message : 'Fehler beim Zurücksetzen des Host-Secrets.');
             }
@@ -18792,9 +18795,9 @@ $fullHtml = @"
                         var stObj = rowS.s;
                         var barMetric = rowS.totalAct > 0 ? rowS.totalAct : (stObj.h || 0);
                         var pctS = Math.max(4, Math.min(100, Math.round((barMetric / maxSiteAct) * 100)));
-                        var safeCleanKey = String(stObj.ck || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+                        var safeCleanKey = escapeHtml(stObj.ck || '');
                         sHtml.push(
-                            '<div class="rmm-stat-row" onclick="jumpToRmmSiteAccordion(\'' + safeCleanKey + '\')" title="Klicken, um zum Standort ' + escapeHtml(stObj.name) + ' zu springen">' +
+                            '<div class="rmm-stat-row" data-arg-site="' + safeCleanKey + '" onclick="jumpToRmmSiteAccordion(this.dataset.argSite)" title="Klicken, um zum Standort ' + escapeHtml(stObj.name) + ' zu springen">' +
                                 '<div class="rmm-stat-row-top">' +
                                     '<div class="rmm-stat-pkg-left">' +
                                         '<span class="rmm-stat-rank">' + getRmmRankBadge(siIdx + 1) + '</span>' +
@@ -19439,10 +19442,17 @@ $fullHtml = @"
         '🔍 Standort, Präfix oder IP filtern...': '🔍 Filter location, prefix, or IP...',
         'Hostname (z. B. OLDPC01)': 'Hostname (e.g. OLDPC01)',
         'Sperre aufheben': 'Unblock host',
-        'Hebt die Einzel-Fixierung auf, sodass wieder Präfix-/WAN-IP-Regeln greifen': 'Clears manual pin so prefix/WAN IP rules apply again'
+        'Hebt die Einzel-Fixierung auf, sodass wieder Präfix-/WAN-IP-Regeln greifen': 'Clears manual pin so prefix/WAN IP rules apply again',
+        'Entfernt alle Pakete dieses Hosts aus einer älteren Betriebssystem-Version, für die es keine Paketquelle mehr gibt': 'Removes all packages of this host that come from an older OS release and have no package source any more',
+        'Paket aus einer älteren Betriebssystem-Version ohne aktive Paketquelle. Ein Update behebt diese Lücke nie, nur Entfernen.': 'Package from an older OS release without an active package source. An update never fixes this vulnerability, only removal does.',
+        'Paket ohne aktive Paketquelle, wird aber nicht automatisch entfernt: geschützt (z. B. Agent, RustDesk, Proxmox, Kernel), bringt einen Dienst mit, ist von einem laufenden Programm geladen oder würde andere Pakete mitentfernen. Paketquelle nachziehen oder von Hand prüfen.': 'Package without an active package source that is not removed automatically: protected (e.g. agent, RustDesk, Proxmox, kernel), ships a service, is loaded by a running program or would remove other packages too. Add the package source again or check by hand.'
     };
 
     var rmmRegexRules = [
+        [/^🧹 Altlast entfernen:\s*(.+)$/u, '🧹 Remove leftover: `$1'],
+        [/^🧹 OS-Altlasten entfernen \((\d+) Pakete · (\d+) CVEs\)$/u, '🧹 Remove OS leftovers (`$1 packages · `$2 CVEs)'],
+        [/^⚠️ Altlast:\s*(.+) \(von Hand prüfen\)$/u, '⚠️ Leftover: `$1 (check by hand)'],
+        [/^🧹 Entfernen von (\d+) Altlast\(en\) \+ CVE-Nachscan für \[(.+)\] eingereiht\.$/u, '🧹 Removal of `$1 leftover(s) + CVE rescan queued for [`$2].'],
         [/^🟢 Immer starten \((.+)\)$/u, '🟢 Always start (`$1)'],
         [/^🔵 Start wenn aktiv \((.+)\)$/u, '🔵 Start if running (`$1)'],
         [/^(\d+)% SBOM-Abdeckung$/, '`$1% SBOM coverage'],
@@ -20166,6 +20176,23 @@ $fullHtml = @"
                 dedupKey: h + '|install|' + rTarget.toLowerCase()
             };
         }
+        if (rType === 'apt_purge_obsolete' && rTarget && rTarget.length <= 109 && /^[a-z0-9][a-z0-9._\-]{0,99}( [a-z0-9][a-z0-9._\-]{0,99}){0,15}$/.test(rTarget)) {
+            // Vorgaenger-OS-Altlast: ein Upgrade hilft nie, nur Entfernen. Bewusst nicht "patchable",
+            // damit "Alle patchbaren Luecken beheben" nie ungefragt Pakete entfernt.
+            return {
+                patchable: false,
+                obsoletePurge: true,
+                purgePkgs: rTarget.split(' '),
+                label: '🧹 Altlast entfernen: ' + rTarget
+            };
+        }
+        if (rType === 'apt_obsolete_protected' && rTarget && safePkgRx.test(rTarget)) {
+            return {
+                patchable: false,
+                obsoleteProtected: true,
+                label: '⚠️ Altlast: ' + rTarget
+            };
+        }
         if ((rType === 'choco_upgrade' || rType === 'choco_install') && rTarget && safePkgRx.test(rTarget)) {
             var cleanPkg = rTarget.toLowerCase();
             var inRepo = isRepoChocoPkgAvailable(cleanPkg);
@@ -20708,9 +20735,17 @@ $fullHtml = @"
         var patchableCount = 0;
         var missingHostRepoPkgs = [];
         var missingHostAutoDeploy = [];
+        var obsoletePurgePkgs = [];
+        var obsoleteCveCount = 0;
         findings.forEach(function(f) {
             var plan = resolveFindingRemediationPlan(f, data.host);
             if (plan && plan.patchable) patchableCount++;
+            if (plan && plan.obsoletePurge) {
+                obsoleteCveCount++;
+                plan.purgePkgs.forEach(function(p) {
+                    if (obsoletePurgePkgs.indexOf(p) === -1) obsoletePurgePkgs.push(p);
+                });
+            }
             if (plan && plan.missingRepoPkg && !window._queuedRepoPkgSet[plan.missingRepoPkg] && missingHostRepoPkgs.indexOf(plan.missingRepoPkg) === -1) {
                 missingHostRepoPkgs.push(plan.missingRepoPkg);
                 missingHostAutoDeploy.push({ host: data.host, packageId: plan.missingRepoPkg, action: plan.missingRepoAction || 'install' });
@@ -20718,6 +20753,7 @@ $fullHtml = @"
         });
         window._currentHostMissingRepoPkgs = missingHostRepoPkgs;
         window._currentHostMissingAutoDeploy = missingHostAutoDeploy;
+        window._currentHostObsoletePkgs = obsoletePurgePkgs;
         var totalAutoActionable = patchableCount + missingHostRepoPkgs.length;
         if (patchAllBtn) {
             patchAllBtn.style.display = totalAutoActionable > 0 ? 'inline-block' : 'none';
@@ -20728,6 +20764,10 @@ $fullHtml = @"
             var addAllRepoBtnHtml = missingHostRepoPkgs.length > 0
                 ? ('<button type="button" onclick="queueMissingRepoPackages(window._currentHostMissingRepoPkgs, window._currentHostMissingAutoDeploy)" style="background:rgba(249,115,22,0.2); color:var(--or-300); border:1px solid rgba(251,146,60,0.5); padding:4px 10px; border-radius:7px; font-size:0.75rem; font-weight:800; cursor:pointer;" title="Lädt ' + escapeHtml(missingHostRepoPkgs.join(', ')) + ' sofort auf dem Server ins Repo und installiert sie danach automatisch auf ' + escapeHtml(data.host) + '">📥⚡ Fehlende Pakete laden &amp; patchen (' + missingHostRepoPkgs.length + ')</button>')
                 : '';
+            var purgeAllBtnHtml = obsoletePurgePkgs.length > 0
+                ? ('<button type="button" onclick="queueObsoletePurge(window._currentHostObsoletePkgs)" style="background:rgba(139,92,246,0.2); color:#c4b5fd; border:1px solid rgba(167,139,250,0.5); padding:4px 10px; border-radius:7px; font-size:0.75rem; font-weight:800; cursor:pointer;" title="Entfernt alle Pakete dieses Hosts aus einer älteren Betriebssystem-Version, für die es keine Paketquelle mehr gibt">🧹 OS-Altlasten entfernen (' + obsoletePurgePkgs.length + ' Pakete · ' + obsoleteCveCount + ' CVEs)</button>')
+                : '';
+            addAllRepoBtnHtml += purgeAllBtnHtml;
             sumEl.innerHTML =
                 '<span class="cve-pill-kev" style="padding:4px 10px; border-radius:7px; font-size:0.76rem; font-weight:800; animation:none;">🚨 KEV: ' + (data.kevCount || 0) + '</span>' +
                 '<span class="cve-pill-crit" style="padding:4px 10px; border-radius:7px; font-size:0.76rem; font-weight:800;">🔴 Kritisch: ' + (data.critical || 0) + '</span>' +
@@ -20762,6 +20802,10 @@ $fullHtml = @"
                 actionHtml = '<button type="button" data-fidx="' + idx + '" onclick="remediateHostFindingByIndex(this.getAttribute(\'data-fidx\'))" style="background:rgba(16,185,129,0.2); color:var(--em-300); border:1px solid rgba(52,211,153,0.45); padding:4px 9px; border-radius:6px; font-size:0.73rem; font-weight:700; cursor:pointer; white-space:nowrap;">⚡ ' + escapeHtml(plan.label) + '</button>';
             } else if (plan && plan.storeAdvisory) {
                 actionHtml = '<span style="background:rgba(var(--rgb-line),0.14); color:var(--tx-400); border:1px solid rgba(var(--rgb-line),0.28); padding:3px 8px; border-radius:6px; font-size:0.72rem; font-weight:600; white-space:nowrap;" title="Microsoft-Store-Erweiterung ohne KB-Nummer (wird über den Microsoft Store aktualisiert, nicht via PSWindowsUpdate)">🛍️ Microsoft Store App</span>';
+            } else if (plan && plan.obsoletePurge) {
+                actionHtml = '<button type="button" data-fidx="' + idx + '" onclick="purgeHostObsoleteByIndex(this.getAttribute(\'data-fidx\'))" style="background:rgba(139,92,246,0.2); color:#c4b5fd; border:1px solid rgba(167,139,250,0.5); padding:4px 9px; border-radius:6px; font-size:0.73rem; font-weight:700; cursor:pointer; white-space:nowrap;" title="Paket aus einer älteren Betriebssystem-Version ohne aktive Paketquelle. Ein Update behebt diese Lücke nie, nur Entfernen.">' + escapeHtml(plan.label) + '</button>';
+            } else if (plan && plan.obsoleteProtected) {
+                actionHtml = '<span style="background:rgba(var(--rgb-line),0.14); color:var(--or-300); border:1px solid rgba(251,146,60,0.35); padding:3px 8px; border-radius:6px; font-size:0.72rem; font-weight:600; white-space:nowrap;" title="Paket ohne aktive Paketquelle, wird aber nicht automatisch entfernt: geschützt (z. B. Agent, RustDesk, Proxmox, Kernel), bringt einen Dienst mit, ist von einem laufenden Programm geladen oder würde andere Pakete mitentfernen. Paketquelle nachziehen oder von Hand prüfen.">' + escapeHtml(plan.label) + ' (von Hand prüfen)</span>';
             } else if (plan && plan.noDistroFix) {
                 actionHtml = '<span style="background:rgba(var(--rgb-line),0.14); color:var(--tx-400); border:1px solid rgba(var(--rgb-line),0.28); padding:3px 8px; border-radius:6px; font-size:0.72rem; font-weight:600; white-space:nowrap;" title="Für dieses Linux-Release stellt die Distribution aktuell kein APT-Update bereit (no-dsa / Upstream)">⏳ Kein Distro-Fix</span>';
             } else if (plan && plan.missingRepoPkg) {
@@ -20808,6 +20852,59 @@ $fullHtml = @"
         var acc = await queueRmmJobsBatch(jobs);
         if (acc > 0) {
             showFleetBanner('⚡ Patch-Job (' + plan.label + ') + anschliessender CVE-Nachscan für [' + _currentCveHost + '] eingereiht!');
+        }
+    }
+
+    function purgeHostObsoleteByIndex(idxStr) {
+        var idx = parseInt(idxStr, 10);
+        var list = window._currentFilteredHostFindings || [];
+        var f = list[idx];
+        if (!f || !_currentCveHost) return;
+        var plan = resolveFindingRemediationPlan(f, _currentCveHost);
+        if (!plan || !plan.obsoletePurge) return;
+        queueObsoletePurge(plan.purgePkgs);
+    }
+
+    async function queueObsoletePurge(pkgs) {
+        var host = _currentCveHost;
+        var clean = [];
+        (Array.isArray(pkgs) ? pkgs : []).forEach(function(p) {
+            var k = String(p || '').trim().toLowerCase();
+            if (k && /^[a-z0-9][a-z0-9._\-]{0,99}$/.test(k) && clean.indexOf(k) === -1) clean.push(k);
+        });
+        if (!host || clean.length === 0) return;
+        var msg = (window.rmmLang === 'en')
+            ? ('Remove these leftovers on [' + host + ']?\n\n' + clean.join(', ') +
+               '\n\nThe packages come from an older OS release and have no active package source any more; an update never fixes their vulnerabilities.' +
+               '\n\nRight before removing, the agent checks again (active source, service, loaded by a running program, APT dry run) and stops without removing anything if in doubt.' +
+               '\n\nIt cannot see software outside APT (e.g. under /opt) that loads one of these libraries only now and then and is not running right now.' +
+               '\n\nA CVE rescan follows automatically.')
+            : ('Diese Altlasten auf [' + host + '] entfernen?\n\n' + clean.join(', ') +
+               '\n\nDie Pakete stammen aus einer älteren Betriebssystem-Version und haben keine aktive Paketquelle mehr; ein Update behebt ihre Lücken nie.' +
+               '\n\nDer Agent prüft unmittelbar vorher erneut (aktive Quelle, Dienst, von laufendem Programm geladen, APT-Trockenlauf) und bricht im Zweifel ab, ohne etwas zu entfernen.' +
+               '\n\nNicht erkennbar ist Software ausserhalb von APT (z. B. unter /opt), die eine dieser Bibliotheken nur gelegentlich lädt und gerade nicht läuft.' +
+               '\n\nDanach folgt automatisch ein CVE-Nachscan.');
+        if (!confirm(msg)) return;
+        // packageId "apt_obsolete_purge <pakete>" darf hoechstens 128 Zeichen lang sein
+        var chunks = [];
+        var cur = [];
+        clean.forEach(function(p) {
+            if (cur.length > 0 && (cur.concat([p]).join(' ')).length > 109) {
+                chunks.push(cur);
+                cur = [];
+            }
+            cur.push(p);
+        });
+        if (cur.length > 0) chunks.push(cur);
+        var jobs = chunks.map(function(c) {
+            return { host: host, action: 'uninstall', packageId: 'apt_obsolete_purge ' + c.join(' '), version: 'purge' };
+        });
+        jobs.push({ host: host, packageId: 'cve-scan', action: 'cvescan', version: 'latest' });
+        var acc = await queueRmmJobsBatch(jobs);
+        if (acc > 0) {
+            showFleetBanner('🧹 Entfernen von ' + clean.length + ' Altlast(en) + CVE-Nachscan für [' + host + '] eingereiht.');
+        } else {
+            alert((window.rmmLang === 'en') ? 'The job was not accepted. Please check your login and the server.' : 'Der Auftrag wurde nicht angenommen. Bitte Anmeldung und Server prüfen.');
         }
     }
 
@@ -21375,7 +21472,7 @@ $fullHtml = @"
             var verBadge = rVer
                 ? ('<span style="font-size:0.72rem; color:var(--gr-400); background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.28); padding:1px 7px; border-radius:6px;">Repo: v' + escapeHtml(rVer) + '</span>')
                 : '<span style="font-size:0.71rem; color:var(--tx-400);">Nur lokal</span>';
-            html += '<div class="rmm-pkg-audit-suggest-item" onclick="selectRmmPkgAudit(\'' + escapeHtml(pkgId) + '\')">' +
+            html += '<div class="rmm-pkg-audit-suggest-item" data-arg-pkg="' + escapeHtml(pkgId) + '" onclick="selectRmmPkgAudit(this.dataset.argPkg)">' +
                 '<span>📦 <strong>' + escapeHtml(pkgId) + '</strong></span>' + verBadge + '</div>';
         }
         sugBox.innerHTML = html;
@@ -21593,7 +21690,7 @@ $fullHtml = @"
                     var jbLbl = (item.jobStatus === 'in_progress') ? '⚙️ Update läuft...' : '⏳ Update eingereiht';
                     rightHtml += '<span style="font-size:0.72rem; font-weight:700; color:#01a0e2; background:rgba(1,160,226,0.14); border:1px solid rgba(1,160,226,0.38); padding:3px 9px; border-radius:6px;">' + jbLbl + '</span>';
                 } else {
-                    rightHtml += '<button type="button" class="btn-quick-up" onclick="patchSingleHostFromPkgAudit(\'' + escapeHtml(item.host) + '\', \'' + escapeHtml(pkgQuery) + '\', \'' + escapeHtml(item.targetVer) + '\', this)" title="Paket gezielt auf diesem Host aktualisieren">⚡ Auf v' + escapeHtml(item.targetVer) + ' patchen</button>';
+                    rightHtml += '<button type="button" class="btn-quick-up" data-arg-host="' + escapeHtml(item.host) + '" data-arg-pkg="' + escapeHtml(pkgQuery) + '" data-arg-ver="' + escapeHtml(item.targetVer) + '" onclick="patchSingleHostFromPkgAudit(this.dataset.argHost, this.dataset.argPkg, this.dataset.argVer, this)" title="Paket gezielt auf diesem Host aktualisieren">⚡ Auf v' + escapeHtml(item.targetVer) + ' patchen</button>';
                 }
             } else {
                 var verOkTxt = item.targetVer
@@ -21605,7 +21702,7 @@ $fullHtml = @"
             return '<div class="rmm-pkg-audit-row">' +
                 '<div class="rmm-pkg-audit-host-left">' +
                     '<span class="status-dot" style="background-color:' + dotColor + '; width:9px; height:9px;" title="' + stTitle + '"></span>' +
-                    '<span class="rmm-pkg-audit-host-link" onclick="jumpToHost(\'' + escapeHtml(item.host) + '\')" title="Direkt zur Host-Karte springen">' + escapeHtml(item.host) + '</span>' +
+                    '<span class="rmm-pkg-audit-host-link" data-arg-host="' + escapeHtml(item.host) + '" onclick="jumpToHost(this.dataset.argHost)" title="Direkt zur Host-Karte springen">' + escapeHtml(item.host) + '</span>' +
                     '<span style="font-size:0.7rem; color:' + (item.isOnline ? 'var(--gr-400)' : 'var(--tx-400)') + '; font-weight:600;">(' + stTitle + ')</span>' +
                     metaBadges +
                 '</div>' +
@@ -22218,7 +22315,7 @@ $fullHtml = @"
         var matches = pref.concat(sub).slice(0, 14);
         if (matches.length === 0) {
             if (isValidDirectPkgId(q)) {
-                sugBox.innerHTML = '<div class="rmm-pkg-audit-suggest-item" onclick="selectSiteDepsPkg(\'' + escapeHtml(q) + '\')">' +
+                sugBox.innerHTML = '<div class="rmm-pkg-audit-suggest-item" data-arg-pkg="' + escapeHtml(q) + '" onclick="selectSiteDepsPkg(this.dataset.argPkg)">' +
                     '<span>&#10133; <strong>' + escapeHtml(q) + '</strong></span><span style="font-size:0.7rem; color:#01a0e2;">Direkt übernehmen (Feed-Paket)</span></div>';
                 sugBox.style.display = 'block';
                 return;
@@ -22236,11 +22333,11 @@ $fullHtml = @"
             var badge = rv
                 ? ('<span style="font-size:0.71rem; color:var(--gr-400); background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.28); padding:1px 6px; border-radius:6px;">Repo: v' + escapeHtml(rv) + '</span>')
                 : '<span style="font-size:0.7rem; color:var(--tx-400);">Lokal / APT</span>';
-            html += '<div class="rmm-pkg-audit-suggest-item" onclick="selectSiteDepsPkg(\'' + escapeHtml(pid) + '\')">' +
+            html += '<div class="rmm-pkg-audit-suggest-item" data-arg-pkg="' + escapeHtml(pid) + '" onclick="selectSiteDepsPkg(this.dataset.argPkg)">' +
                 '<span>📦 <strong>' + escapeHtml(pid) + '</strong></span>' + badge + '</div>';
         }
         if (!exactHit && isValidDirectPkgId(q)) {
-            html += '<div class="rmm-pkg-audit-suggest-item" onclick="selectSiteDepsPkg(\'' + escapeHtml(q) + '\')" style="border-top:1px dashed rgba(var(--rgb-line),0.25);">' +
+            html += '<div class="rmm-pkg-audit-suggest-item" data-arg-pkg="' + escapeHtml(q) + '" onclick="selectSiteDepsPkg(this.dataset.argPkg)" style="border-top:1px dashed rgba(var(--rgb-line),0.25);">' +
                 '<span>&#10133; <strong>' + escapeHtml(q) + '</strong></span><span style="font-size:0.7rem; color:#01a0e2;">Direkt übernehmen (Feed-Paket)</span></div>';
         }
         sugBox.innerHTML = html;
@@ -22314,7 +22411,7 @@ $fullHtml = @"
                     hostRowsHtml += '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; padding:5px 9px; background:rgba(var(--rgb-s900),0.6); border:1px solid rgba(var(--rgb-line),0.12); border-radius:7px; font-size:0.76rem;">' +
                         '<div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">' +
                             '<span class="status-dot" style="width:8px; height:8px; background-color:' + dotCol + ';"></span>' +
-                            '<span class="rmm-pkg-audit-host-link" onclick="closeSiteDependenciesModal(); jumpToHost(\'' + escapeHtml(hr.host) + '\');">' + escapeHtml(hr.host) + '</span>' +
+                            '<span class="rmm-pkg-audit-host-link" data-arg-host="' + escapeHtml(hr.host) + '" onclick="closeSiteDependenciesModal(); jumpToHost(this.dataset.argHost);">' + escapeHtml(hr.host) + '</span>' +
                             '<span style="font-size:0.69rem; color:' + (hr.isOnline ? 'var(--gr-400)' : 'var(--tx-400)') + ';">(' + (hr.isOnline ? 'Online' : 'Offline') + ')</span>' +
                             (hr.isExtraHost ? '<span style="font-size:0.68rem; background:rgba(1,160,226,0.14); color:var(--blue-300); border:1px solid rgba(1,160,226,0.32); padding:1px 6px; border-radius:5px; font-weight:600;">🖥️ Zusatz-Host</span>' : '') +
                             (hr.note ? ('<span style="font-size:0.71rem; color:var(--tx-400);">• ' + escapeHtml(hr.note) + '</span>') : '') +
@@ -22335,10 +22432,10 @@ $fullHtml = @"
                         (!isEn ? '<span style="font-size:0.7rem; background:rgba(var(--rgb-line),0.2); color:var(--tx-300); padding:2px 7px; border-radius:6px; font-weight:700;">⏸️ Pausiert</span>' : '') +
                     '</div>' +
                     '<div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">' +
-                        (isEn && ev.openOnlineCount > 0 ? ('<button type="button" class="btn-quick-up" onclick="enforceSiteDependenciesNow(\'' + escapeHtml(pol.packageId) + '\')" title="Sofort auf Online-Zielhosts dieses Standorts einreihen">⚡ Jetzt ausrollen (' + ev.openOnlineCount + ')</button>') : '') +
-                        '<button type="button" onclick="editSiteDependencyPolicy(\'' + escapeHtml(pol.siteKey) + '\', \'' + escapeHtml(pol.packageId) + '\')" style="background:rgba(var(--rgb-s800),0.85); color:var(--blue-300); border:1px solid rgba(1,160,226,0.35); padding:4px 9px; border-radius:6px; font-size:0.72rem; font-weight:600; cursor:pointer;" title="Zielgruppe, Zusatz-Hosts (z. B. Terminalserver), Modus oder Vermerk dieser Regel bearbeiten">✏️ Bearbeiten</button>' +
-                        '<button type="button" onclick="toggleSiteDependencyEnabled(\'' + escapeHtml(pol.siteKey) + '\', \'' + escapeHtml(pol.packageId) + '\', ' + (!isEn) + ')" style="background:rgba(var(--rgb-s800),0.85); color:var(--tx-300); border:1px solid rgba(var(--rgb-line),0.3); padding:4px 9px; border-radius:6px; font-size:0.72rem; font-weight:600; cursor:pointer;">' + (isEn ? '⏸️ Pause' : '▶️ Aktivieren') + '</button>' +
-                        '<button type="button" class="btn-quick-uninstall" onclick="deleteSiteDependencyPolicy(\'' + escapeHtml(pol.siteKey) + '\', \'' + escapeHtml(pol.packageId) + '\')" title="Pflicht-Regel für diesen Standort aufheben (deinstalliert das Paket nicht)">🗑️ Regel löschen</button>' +
+                        (isEn && ev.openOnlineCount > 0 ? ('<button type="button" class="btn-quick-up" data-arg-pkg="' + escapeHtml(pol.packageId) + '" onclick="enforceSiteDependenciesNow(this.dataset.argPkg)" title="Sofort auf Online-Zielhosts dieses Standorts einreihen">⚡ Jetzt ausrollen (' + ev.openOnlineCount + ')</button>') : '') +
+                        '<button type="button" data-arg-site="' + escapeHtml(pol.siteKey) + '" data-arg-pkg="' + escapeHtml(pol.packageId) + '" onclick="editSiteDependencyPolicy(this.dataset.argSite, this.dataset.argPkg)" style="background:rgba(var(--rgb-s800),0.85); color:var(--blue-300); border:1px solid rgba(1,160,226,0.35); padding:4px 9px; border-radius:6px; font-size:0.72rem; font-weight:600; cursor:pointer;" title="Zielgruppe, Zusatz-Hosts (z. B. Terminalserver), Modus oder Vermerk dieser Regel bearbeiten">✏️ Bearbeiten</button>' +
+                        '<button type="button" data-arg-site="' + escapeHtml(pol.siteKey) + '" data-arg-pkg="' + escapeHtml(pol.packageId) + '" onclick="toggleSiteDependencyEnabled(this.dataset.argSite, this.dataset.argPkg, ' + (!isEn) + ')" style="background:rgba(var(--rgb-s800),0.85); color:var(--tx-300); border:1px solid rgba(var(--rgb-line),0.3); padding:4px 9px; border-radius:6px; font-size:0.72rem; font-weight:600; cursor:pointer;">' + (isEn ? '⏸️ Pause' : '▶️ Aktivieren') + '</button>' +
+                        '<button type="button" class="btn-quick-uninstall" data-arg-site="' + escapeHtml(pol.siteKey) + '" data-arg-pkg="' + escapeHtml(pol.packageId) + '" onclick="deleteSiteDependencyPolicy(this.dataset.argSite, this.dataset.argPkg)" title="Pflicht-Regel für diesen Standort aufheben (deinstalliert das Paket nicht)">🗑️ Regel löschen</button>' +
                     '</div>' +
                 '</div>' +
                 (pol.note ? ('<div style="font-size:0.75rem; color:var(--tx-300);">💬 ' + escapeHtml(pol.note) + '</div>') : '') +
@@ -22443,8 +22540,8 @@ $fullHtml = @"
                 '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">' +
                     '<div style="font-size:0.86rem; font-weight:800; color:var(--tx-50);">🏢 ' + escapeHtml(grp.siteName) + ' <span style="font-size:0.76rem; color:var(--tx-400); font-weight:500;">(' + escapeHtml(grp.siteKey) + ')</span></div>' +
                     '<div style="display:flex; align-items:center; gap:6px;">' +
-                        (siteOpenOnline > 0 ? ('<button type="button" class="btn-quick-up" onclick="enforceSiteFromOverview(\'' + escapeHtml(grp.siteKey) + '\')">⚡ Jetzt ausrollen (' + siteOpenOnline + ')</button>') : '') +
-                        '<button type="button" class="rmm-stat-act-btn" onclick="jumpToSiteDepsConfig(\'' + escapeHtml(grp.siteKey) + '\')" style="padding:4px 10px; font-size:0.74rem;">⚙️ Standort verwalten</button>' +
+                        (siteOpenOnline > 0 ? ('<button type="button" class="btn-quick-up" data-arg-site="' + escapeHtml(grp.siteKey) + '" onclick="enforceSiteFromOverview(this.dataset.argSite)">⚡ Jetzt ausrollen (' + siteOpenOnline + ')</button>') : '') +
+                        '<button type="button" class="rmm-stat-act-btn" data-arg-site="' + escapeHtml(grp.siteKey) + '" onclick="jumpToSiteDepsConfig(this.dataset.argSite)" style="padding:4px 10px; font-size:0.74rem;">⚙️ Standort verwalten</button>' +
                     '</div>' +
                 '</div>' +
                 '<div style="display:flex; flex-direction:column; gap:5px;">' + rowsHtml + '</div>' +

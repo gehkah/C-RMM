@@ -165,6 +165,8 @@ Backup erstellen, in `.env` die Zeilen anpassen und `./install.sh` ausführen. D
 
 Täglich um 02:00 Uhr: `0 2 * * * root cd /opt/crmm && ./rmmctl backup /mnt/backup` in `/etc/cron.d/crmm`. Alte Archive werden nicht gelöscht.
 
+`./rmmctl backup --no-feed` lässt den internen Paket-Feed weg, der oft den grössten Teil ausmacht. Nach einer Wiederherstellung ist der Feed dann leer: Community-Pakete neu importieren, eigene Pakete (`.nupkg`) mit `./rmmctl push` wieder veröffentlichen. Eigene Pakete deshalb getrennt aufbewahren.
+
 **Das Archiv enthält alle Geheimnisse**, auch den Schlüssel der verschlüsselten Datenbankfelder. Verschlüsselt und getrennt vom Server aufbewahren. Die Wiederherstellung mindestens halbjährlich auf einer Test-VM üben.
 
 ## Updates
@@ -252,6 +254,16 @@ Linux-, Proxmox- und Synology-Geräte haben im Dashboard ein Terminal mit `root`
 ### Android-App
 
 `./rmmctl android` baut die App neu, danach geschieht das bei jedem `./rmmctl update` automatisch, falls sich etwas geändert hat. Der Signaturschlüssel liegt im Volume `android_keys` und ist im Backup enthalten. **Geht er verloren, muss die App auf jedem Telefon neu installiert werden.**
+
+### C'RMM Vault
+
+`sudo ./rmmctl releasevault` schaltet das Modul ein, danach ist es unter `https://rmm.example.com/rv/` und im Dashboard über **📦 Vault** erreichbar. Es versioniert eigene Projekte, zeigt Diff und Change-Notiz und bringt einen Stand per **Commit** auf ein Zielsystem. Anleitung: [Handbuch](../releasevault/HANDBUCH.md), auch in der Oberfläche.
+
+- Die Anmeldung läuft über Authelia. Neue Konten erhalten die Rolle aus `RV_DEFAULT_ROLE` in `.env` (Standard `admin`; möglich sind `viewer`, `editor`, `releaser`).
+- Zielsysteme brauchen einen eigenen Agenten, den Befehl zeigt die Oberfläche unter *Agents & Binaries*.
+- `RV_SECRET_KEY` nie ändern, sonst sind gespeicherte Zugangsdaten verloren.
+- Mit dem mitgelieferten NPMplus ist nichts weiter nötig: Der Befehl nimmt nur die Upload-Adresse von dessen Web-Firewall aus (`data/npmplus/custom_nginx/server_proxy.conf`).
+- Ein eigener Proxy (`EDGE=external`) muss WebSockets durchlassen und Uploads bis 1 GB erlauben.
 
 ### Logo
 

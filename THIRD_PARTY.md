@@ -21,6 +21,10 @@ C'RMM itself is licensed under AGPL-3.0. Nothing below is bundled in this reposi
 | dnsmasq, Samba, wimtools, hivex, 7-Zip (stager) | Network installation | GPL-2.0/3.0, LGPL |
 | FastAPI, Uvicorn, HTTPX (stager) | Admin interface | MIT, BSD-3-Clause |
 | Windows (stager, supplied by the operator) | Installation media | Microsoft licence terms |
+| Go, golang.org/x/crypto and x/sys, google/uuid, modernc.org/sqlite (vault) | Server and agent of C'RMM Vault | BSD-3-Clause |
+| gorilla/websocket, pkg/sftp (vault) | Agent connection, SSH rollout | BSD-2-Clause |
+| React, Vite, Tailwind CSS (vault) | Interface of C'RMM Vault | MIT |
+| Lucide (vault) | Icons | ISC |
 | Leaflet (loaded from unpkg.com) | Map in the dashboard | BSD-2-Clause |
 | OpenStreetMap, Nominatim | Map data and address search (the browser sends the typed address) | see provider |
 | Python packages of the CVE scanner | see `cve-scanner/requirements.txt` | various |

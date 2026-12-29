@@ -43,6 +43,7 @@ public sealed class RegisterPage : PageBase {
     private static DateTime _lastAutoScheduledCveUtc = DateTime.MinValue;
     private static readonly System.Threading.Semaphore _cveIngestGate = new System.Threading.Semaphore(4, 4);
     private static readonly Regex _safeRemTargetRx = new Regex(@"^[a-zA-Z0-9][a-zA-Z0-9.+\-_]{0,99}$", RegexOptions.Compiled);
+    private static readonly Regex _obsoletePurgeTargetRx = new Regex(@"\A[a-z0-9][a-z0-9._\-]{0,99}(?: [a-z0-9][a-z0-9._\-]{0,99}){0,15}\z", RegexOptions.Compiled);
     private static DateTime _locationCacheLoadedUtc = DateTime.MinValue;
     private static List<LocationRuleEntry> _cachedLocationRules = null;
     private static Dictionary<string, LocationRuleEntry> _cachedLocationByKey = null;
@@ -1401,6 +1402,10 @@ public sealed class RegisterPage : PageBase {
     public class PackageEntry {
         public string id { get; set; }
         public string version { get; set; }
+    }
+
+    internal static bool IsPlausiblePackageId(string id) {
+        return !string.IsNullOrEmpty(id) && Regex.IsMatch(id.Trim(), @"\A[A-Za-z0-9_][A-Za-z0-9._+\-]{0,127}\z");
     }
 
     private static string NormalizeKbToken(string raw) {
@@ -3814,7 +3819,11 @@ ON CONFLICT(Host) DO UPDATE SET ScanStatus = 'error', LastError = @err, ScannedA
                     if (rt == "winupdate" || rt == "apt_dist_upgrade") {
                         fDict["remediationType"] = rt;
                         fDict["remediationTarget"] = "winupdate_install";
-                    } else if ((rt == "choco_upgrade" || rt == "choco_install" || rt == "apt_upgrade") && !string.IsNullOrEmpty(rg) && _safeRemTargetRx.IsMatch(rg)) {
+                    } else if ((rt == "choco_upgrade" || rt == "choco_install" || rt == "apt_upgrade" || rt == "apt_obsolete_protected") && !string.IsNullOrEmpty(rg) && _safeRemTargetRx.IsMatch(rg)) {
+                        fDict["remediationType"] = rt;
+                        fDict["remediationTarget"] = rg;
+                    } else if (rt == "apt_purge_obsolete" && _obsoletePurgeTargetRx.IsMatch(rg) && rg.Length <= 109) {
+                        // Mehrere Altlasten-Pakete, durch genau ein Leerzeichen getrennt; Auftrag "apt_obsolete_purge <pakete>" bleibt <= 128 Zeichen
                         fDict["remediationType"] = rt;
                         fDict["remediationTarget"] = rg;
                     } else {
@@ -6027,9 +6036,16 @@ ON CONFLICT(Host) DO UPDATE SET
                                 Response.Write("{\"status\":\"error\",\"message\":\"Ungültiger Hostname.\"}");
                                 return;
                             }
-                            using (var aCmd = new SQLiteCommand("UPDATE Clients SET Approved = 1 WHERE UPPER(Host) = @h", lmConn)) {
+                            using (var aCmd = new SQLiteCommand("UPDATE Clients SET Approved = 1 WHERE UPPER(Host) = @h AND IFNULL(Secret, '') <> ''", lmConn)) {
                                 aCmd.Parameters.AddWithValue("@h", targetH);
-                                aCmd.ExecuteNonQuery();
+                                if (aCmd.ExecuteNonQuery() == 0) {
+                                    Response.StatusCode = 409;
+                                    Response.Write(js.Serialize(new Dictionary<string, object> {
+                                        { "status", "error" },
+                                        { "message", "Host '" + targetH + "' hat sich noch nicht (neu) gemeldet. Bitte nach dem nächsten Heartbeat freigeben." }
+                                    }));
+                                    return;
+                                }
                             }
                             try { AppendNotificationHistoryLine(lmConn, targetH, "🛡️ Neues Gerät im RMM freigegeben", lmUser); } catch {}
                             var resAppr = BuildSecurityStatusResponse(lmConn, js);
@@ -6040,7 +6056,7 @@ ON CONFLICT(Host) DO UPDATE SET
 
                         if (secOp == "approve_all") {
                             int approvedCnt = 0;
-                            using (var aaCmd = new SQLiteCommand("UPDATE Clients SET Approved = 1 WHERE Approved = 0", lmConn)) {
+                            using (var aaCmd = new SQLiteCommand("UPDATE Clients SET Approved = 1 WHERE Approved = 0 AND IFNULL(Secret, '') <> ''", lmConn)) {
                                 approvedCnt = aaCmd.ExecuteNonQuery();
                             }
                             var resAll = BuildSecurityStatusResponse(lmConn, js);
@@ -6867,11 +6883,13 @@ ON CONFLICT(Host) DO UPDATE SET NotifyEmail = @em, UpdatedAt = @now, UpdatedBy =
                             InvalidateLocationCache();
                             auditLineToAppend = string.Format("[{0}] Manuelle Standort-Fixierung aufgehoben (Regel-Automatik aktiv) [by:{1}]", lmNow, lmUser);
                         } else if (lmMode == "reset_secret") {
-                            using (var rsCmd = new SQLiteCommand("UPDATE Clients SET Secret = NULL WHERE UPPER(TRIM(Host)) = @h", lmConn)) {
+                            // Without a secret anybody could take over the name of this host, so it needs a new approval
+                            EnsureClientsApprovalSchema(lmConn);
+                            using (var rsCmd = new SQLiteCommand("UPDATE Clients SET Secret = NULL, Approved = 0 WHERE UPPER(TRIM(Host)) = @h", lmConn)) {
                                 rsCmd.Parameters.AddWithValue("@h", targetHost);
                                 rsCmd.ExecuteNonQuery();
                             }
-                            auditLineToAppend = string.Format("[{0}] 🔑 Host-Secret-Bindung zurückgesetzt (nächster Agent-Heartbeat wird neu gekoppelt) [by:{1}]", lmNow, lmUser);
+                            auditLineToAppend = string.Format("[{0}] 🔑 Host-Secret-Bindung zurückgesetzt (neue Freigabe nach dem nächsten Heartbeat nötig) [by:{1}]", lmNow, lmUser);
                         } else {
                             // Standard-Modus: assign
                             if (string.IsNullOrEmpty(targetSk)) {
@@ -8664,6 +8682,7 @@ ON CONFLICT(AlertKey) DO UPDATE SET
                         using (var reader = checkCmd.ExecuteReader()) {
                             if (reader.Read()) {
                                 existingSecret = reader["Secret"] as string;
+                                if (string.IsNullOrEmpty(existingSecret)) existingSecret = null; // not bound (any more)
                                 actCount = Convert.ToInt32(reader["Actions"]) + 1;
                                 string histJson = reader["ActionHistory"] as string;
                                 if (!string.IsNullOrEmpty(histJson)) {
@@ -8771,7 +8790,7 @@ ON CONFLICT(AlertKey) DO UPDATE SET
                     }
 
                     // Dediziertes RustDesk-Update (Service.cs ?rustdesk=1) - jetzt erst NACH erfolgreicher Secret-Prüfung!
-                    if (Request.QueryString["rustdesk"] == "1" && (!string.IsNullOrEmpty(rustdeskId) || !string.IsNullOrEmpty(rustdeskPwd))) {
+                    if (existingSecret != null && Request.QueryString["rustdesk"] == "1" && (!string.IsNullOrEmpty(rustdeskId) || !string.IsNullOrEmpty(rustdeskPwd))) {
                         bool fastRdChanged = !string.IsNullOrWhiteSpace(rustdeskPwd) && !string.Equals(rustdeskPwd.Trim(), (existingRdPwdPlain ?? "").Trim(), StringComparison.Ordinal);
                         string encRdPwdUpdate = !string.IsNullOrEmpty(rustdeskPwd) ? EncryptField(rustdeskPwd) : "";
                         using (var rdCmd = new SQLiteCommand("UPDATE Clients SET RustDeskId = CASE WHEN @rid <> '' THEN @rid ELSE RustDeskId END, RustDeskPwd = CASE WHEN @rpw <> '' THEN @rpw ELSE RustDeskPwd END WHERE UPPER(Host) = @host", conn, tran)) {
@@ -8971,7 +8990,8 @@ ON CONFLICT(AlertKey) DO UPDATE SET
         Location = @loc, Actions = @actions, ActionHistory = @hist, 
         SysInfo = COALESCE(@sys, SysInfo), PendingUpdates = COALESCE(@pend, PendingUpdates),
         RustDeskId = CASE WHEN @rdId IS NOT NULL AND @rdId <> '' THEN @rdId ELSE RustDeskId END,
-        RustDeskPwd = CASE WHEN @rdPwd IS NOT NULL AND @rdPwd <> '' THEN @rdPwd ELSE RustDeskPwd END
+        RustDeskPwd = CASE WHEN @rdPwd IS NOT NULL AND @rdPwd <> '' THEN @rdPwd ELSE RustDeskPwd END,
+        Approved = CASE WHEN IFNULL(Clients.Secret, '') = '' THEN 0 ELSE Approved END
 ", conn, tran)) {
                         upsertCmd.Parameters.AddWithValue("@host", hostName);
                         upsertCmd.Parameters.AddWithValue("@secret", secretToStore);
@@ -8997,7 +9017,8 @@ ON CONFLICT(AlertKey) DO UPDATE SET
                         }
 
                         foreach (var pkg in incomingPackages) {
-                            if (string.IsNullOrEmpty(pkg.id)) continue;
+                            // Shown to administrators, so nothing but real package names
+                            if (pkg == null || !IsPlausiblePackageId(pkg.id)) continue;
                             using (var insPkgCmd = new SQLiteCommand("INSERT OR REPLACE INTO ClientPackages (Host, PackageId, Version) VALUES (@host, @pkgId, @ver)", conn, tran)) {
                                 insPkgCmd.Parameters.AddWithValue("@host", hostName);
                                 insPkgCmd.Parameters.AddWithValue("@pkgId", pkg.id.Trim().ToLower());

@@ -8,3 +8,7 @@ obj/
 __pycache__/
 .pytest_cache/
 *.nupkg
+node_modules/
+/releasevault/web/dist/
+.releasevault.json
+.releasevault-state.json

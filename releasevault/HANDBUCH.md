@@ -64,7 +64,7 @@ Mit einem Healthcheck erkennt der Agent, ob die neue Version läuft. Wenn nicht,
 
 Der Agent muss beim Commit online sein.
 
-**Einschränkung unter Windows:** Mit `symlink` und `docker_compose` scheitert dort das Umschalten ab dem zweiten Rollout. Bis zur Behebung `mirror_snapshot` verwenden.
+Unter Windows brauchen `symlink` und `docker_compose` den Agent ab Version 1.1.7. `current` fehlt dort beim Umschalten für einen kurzen Moment.
 
 ## 5. Rollen
 

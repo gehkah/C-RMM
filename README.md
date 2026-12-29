@@ -94,7 +94,6 @@ For a test network without public DNS add `--tls internal`. `--edge npmplus` use
 - No audio and no file download in the browser session; no terminal for Windows.
 - One server per installation, no high availability.
 - Synology packages and the Android app are built automatically, but not yet tested on real devices in this edition. The same applies to network installation with the WindowsStager.
-- C'RMM Vault: on Windows targets the strategies `symlink` and `docker_compose` fail from the second rollout on. Use `mirror_snapshot` there.
 
 ## Licence
 

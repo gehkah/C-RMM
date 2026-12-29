@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 
 	"golang.org/x/sys/windows/svc"
 )
@@ -20,6 +21,8 @@ const windowsServiceName = "ReleaseVaultAgent"
 
 // AtomicSwapDirLink points linkPath to targetDir using a Windows Directory Junction (mklink /J),
 // which works reliably on NTFS without requiring Developer Mode or SeCreateSymbolicLinkPrivilege.
+// Windows cannot replace a directory link in one step, so the new link is prepared next to the old one
+// and linkPath is missing only between two renames. If anything fails, the old link stays or comes back.
 func AtomicSwapDirLink(linkPath, targetDir string) error {
 	absTarget, err := filepath.Abs(targetDir)
 	if err != nil {
@@ -29,25 +32,73 @@ func AtomicSwapDirLink(linkPath, targetDir string) error {
 	if err != nil {
 		return err
 	}
-
-	// Remove existing junction/symlink safely without touching target files
-	if info, err := os.Lstat(absLink); err == nil {
-		if info.Mode()&os.ModeSymlink != 0 || info.IsDir() {
-			if err := os.Remove(absLink); err != nil {
-				// Fallback to rmdir for junctions
-				_ = exec.Command("cmd", "/C", "rmdir", absLink).Run()
-			}
-		}
+	if info, err := os.Stat(absTarget); err != nil {
+		return err
+	} else if !info.IsDir() {
+		return fmt.Errorf("%s is not a directory", absTarget)
 	}
 
-	out, err := exec.Command("cmd", "/C", "mklink", "/J", absLink, absTarget).CombinedOutput()
+	nextLink, oldLink := absLink+".rvnext", absLink+".rvold"
+	for _, p := range []string{nextLink, oldLink} { // left over from an interrupted run
+		if err := removeDirLink(p); err != nil {
+			return err
+		}
+	}
+	exists, err := isDirLink(absLink)
+	if err != nil {
+		return err
+	}
+
+	out, err := shellCommand(context.Background(), fmt.Sprintf(`mklink /J "%s" "%s"`, nextLink, absTarget)).CombinedOutput()
 	if err != nil {
 		// Fallback to os.Symlink
-		if symErr := os.Symlink(absTarget, absLink); symErr != nil {
+		if symErr := os.Symlink(absTarget, nextLink); symErr != nil {
 			return fmt.Errorf("mklink /J failed: %v (%s); symlink fallback: %w", err, strings.TrimSpace(string(out)), symErr)
 		}
 	}
+	if exists {
+		if err := os.Rename(absLink, oldLink); err != nil {
+			_ = os.Remove(nextLink)
+			return fmt.Errorf("move old link: %w", err)
+		}
+	}
+	if err := os.Rename(nextLink, absLink); err != nil {
+		_ = os.Remove(nextLink)
+		if exists {
+			if backErr := os.Rename(oldLink, absLink); backErr != nil {
+				return fmt.Errorf("activate new link: %w; old link not restored: %v", err, backErr)
+			}
+		}
+		return fmt.Errorf("activate new link: %w", err)
+	}
+	if exists {
+		_ = os.Remove(oldLink) // removes the link only, retried at the next switch
+	}
 	return nil
+}
+
+// isDirLink reports whether path is a junction or symlink. A real file or folder is an error, so that
+// it is never replaced. Since Go 1.23 a junction is ModeIrregular, neither ModeSymlink nor a directory.
+func isDirLink(path string) (bool, error) {
+	info, err := os.Lstat(path)
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if info.Mode()&(os.ModeSymlink|os.ModeIrregular) == 0 {
+		return false, fmt.Errorf("%s exists and is not a link", path)
+	}
+	return true, nil
+}
+
+func removeDirLink(path string) error {
+	exists, err := isDirLink(path)
+	if err != nil || !exists {
+		return err
+	}
+	return os.Remove(path)
 }
 
 // CreateSharedLink links a shared directory (via Junction) or file (symlink -> hardlink -> copy) into a release.
@@ -93,9 +144,17 @@ func copyFile(src, dst string) error {
 	return err
 }
 
+// shellCommand passes the command to cmd.exe unchanged. As a normal argument Go would turn " into \",
+// which cmd.exe does not understand.
+func shellCommand(ctx context.Context, command string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, "cmd")
+	cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: `cmd /S /C "` + command + `"`}
+	return cmd
+}
+
 // RunShellCommand executes a command via cmd /C on Windows.
 func RunShellCommand(ctx context.Context, workDir, command string) (string, error) {
-	cmd := exec.CommandContext(ctx, "cmd", "/C", command)
+	cmd := shellCommand(ctx, command)
 	cmd.Dir = workDir
 	var buf bytes.Buffer
 	cmd.Stdout = &buf

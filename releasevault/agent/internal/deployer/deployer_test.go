@@ -133,6 +133,54 @@ func TestSymlinkDeployAutoRollbackAndRestore(t *testing.T) {
 	}
 }
 
+// Every rollout after the first one replaces an existing link, on Windows a junction.
+func TestSymlinkRepeatedDeployRestoreAndPrune(t *testing.T) {
+	deployRoot := t.TempDir()
+	archives, shas := map[string]string{}, map[string]string{}
+	for _, v := range []string{"v1", "v2", "v3", "v4"} {
+		archives["/"+v], shas[v] = makeReleaseArchive(t, map[string]string{"app.txt": v, "uploads/seed.txt": "seed"})
+	}
+	dl := copyDownload(archives)
+	upload := filepath.Join(deployRoot, "shared", "uploads", "user.txt")
+
+	// v3 again after v4 is a restore from the local release
+	for i, v := range []string{"v1", "v2", "v3", "v4", "v3"} {
+		res := deployer.Execute(protocol.DeployCommandPayload{
+			DeploymentID:  "dep",
+			Action:        "deploy",
+			ReleaseID:     "rel-" + v,
+			VersionTag:    v,
+			ArchivePath:   "/" + v,
+			ArchiveSHA256: shas[v],
+			Config: protocol.TargetConfig{
+				Strategy:     "symlink",
+				DeployRoot:   deployRoot,
+				SharedPaths:  []string{"uploads/"},
+				AutoRollback: true,
+				KeepReleases: 2,
+			},
+		}, dl, func(level, msg string) {})
+		if res.Status != "active" {
+			t.Fatalf("rollout %d (%s) failed: %+v", i+1, v, res)
+		}
+		if got, err := os.ReadFile(filepath.Join(deployRoot, "current", "app.txt")); err != nil || string(got) != v {
+			t.Fatalf("current is %q (err=%v), want %s", got, err, v)
+		}
+		if i == 0 {
+			if err := os.WriteFile(upload, []byte("keep"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// Shared data survives the switch and the removal of old releases
+		if got, err := os.ReadFile(filepath.Join(deployRoot, "current", "uploads", "user.txt")); err != nil || string(got) != "keep" {
+			t.Fatalf("shared file lost after %s: %q (err=%v)", v, got, err)
+		}
+	}
+	if entries, _ := os.ReadDir(filepath.Join(deployRoot, "releases")); len(entries) != 2 {
+		t.Fatalf("expected 2 releases, got %v", entries)
+	}
+}
+
 func TestMirrorSnapshotProtectedPathsAndOrphanCleanup(t *testing.T) {
 	deployRoot := t.TempDir()
 	// Existing production config + protected secret

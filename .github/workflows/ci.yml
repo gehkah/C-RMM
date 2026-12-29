@@ -45,6 +45,21 @@ jobs:
       - uses: actions/checkout@v4
       - run: docker build -t stager-test stager
       - run: docker run --rm --user root --entrypoint sh -v "$PWD/stager:/src:ro" stager-test -c 'cp -r /src /tmp/s && cd /tmp/s && python3 tests/verify_stager.py'
+  releasevault-docker:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: releasevault
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: releasevault/go.mod
+          cache-dependency-path: releasevault/go.sum
+      - run: go test -count=1 -v -run Compose ./agent/internal/deployer
+        env:
+          RV_TEST_DOCKER: "1"
+          RV_TEST_LEGACY: "1"
   releasevault-windows:
     runs-on: windows-latest
     defaults:

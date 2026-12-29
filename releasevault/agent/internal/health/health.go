@@ -16,7 +16,7 @@ import (
 type LogFunc = func(level, msg string)
 
 // Check executes the configured healthcheck with retries.
-func Check(cfg protocol.TargetConfig, workDir string, logf LogFunc) error {
+func Check(cfg protocol.TargetConfig, workDir string, logf LogFunc, env ...string) error {
 	hcType := strings.ToLower(strings.TrimSpace(cfg.HealthcheckType))
 	if hcType == "" || hcType == "none" {
 		return nil
@@ -48,7 +48,7 @@ func Check(cfg protocol.TargetConfig, workDir string, logf LogFunc) error {
 			lastErr = checkTCP(target, time.Duration(timeoutSec)*time.Second)
 		case "command":
 			ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeoutSec)*time.Second)
-			out, err := platform.RunShellCommand(ctx, workDir, target)
+			out, err := platform.RunShellCommand(ctx, workDir, target, env...)
 			cancel()
 			if err != nil {
 				lastErr = fmt.Errorf("%v (%s)", err, strings.TrimSpace(out))

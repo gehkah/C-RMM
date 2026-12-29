@@ -8,9 +8,11 @@ import (
 	"os"
 	"path"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/pkg/sftp"
+	"github.com/releasevault/releasevault/pkg/compose"
 	"github.com/releasevault/releasevault/pkg/protocol"
 	"github.com/releasevault/releasevault/server/internal/db"
 	"golang.org/x/crypto/ssh"
@@ -122,7 +124,7 @@ func executeSymlinkSSH(client *ssh.Client, target *db.Target, release *db.Releas
 	stagingDir := targetRelDir + ".staging"
 
 	// Remember previous release target for auto-rollback
-	prevTarget, _ := runSSH(client, fmt.Sprintf("readlink -f %s 2>/dev/null || true", shellQuote(currentLink)))
+	prevTarget, _ := runSSH(client, fmt.Sprintf("[ -d %s ] && readlink -f %s || true", shellQuote(currentLink), shellQuote(currentLink)))
 	prevTarget = strings.TrimSpace(prevTarget)
 
 	logf("info", "Entpacke Release in isoliertes Staging-Verzeichnis: "+targetRelDir)
@@ -171,6 +173,32 @@ func executeSymlinkSSH(client *ssh.Client, target *db.Target, release *db.Releas
 		}
 	}
 
+	// Check the Compose file and choose the project name before switching
+	var env, prevEnv string
+	var project compose.Project
+	if target.Strategy == "docker_compose" {
+		var err error
+		var warnings []string
+		project, err = resolveCompose(client, root, stagingDir, composeFile(target), prevTarget != "")
+		if err == nil {
+			warnings, err = project.Check()
+		}
+		if err != nil {
+			res.ErrorMessage = err.Error()
+			logf("error", res.ErrorMessage)
+			return res
+		}
+		logf("info", "Docker-Stack: "+project.Name)
+		for _, w := range warnings {
+			logf("warn", w)
+		}
+		env = exportEnv(project.Env())
+		if project.Previous != "" && prevTarget != "" {
+			// The active release may set its name itself, that stays the same with this value
+			prevEnv = exportEnv(compose.EnvName + "=" + project.Previous)
+		}
+	}
+
 	// Atomic move staging -> final release & atomic symlink swap
 	logf("info", "Schalte Symlink 'current' atomar auf "+relDirName+" um...")
 	switchCmd := fmt.Sprintf(
@@ -188,17 +216,13 @@ func executeSymlinkSSH(client *ssh.Client, target *db.Target, release *db.Releas
 	// Docker compose or post_switch hook
 	postCmd := strings.TrimSpace(target.PostSwitchCmd)
 	if target.Strategy == "docker_compose" && postCmd == "" {
-		cf := target.ComposeFile
-		if cf == "" {
-			cf = "docker-compose.yml"
-		}
-		postCmd = fmt.Sprintf("docker compose -f %s up -d --remove-orphans", shellQuote(cf))
+		postCmd = fmt.Sprintf("docker compose -f %s up -d --remove-orphans", shellQuote(composeFile(target)))
 	}
 
 	var postErr error
 	if postCmd != "" {
 		logf("info", "Führe Post-Switch-Hook aus: "+postCmd)
-		if out, err := runSSH(client, fmt.Sprintf("cd %s && %s", shellQuote(currentLink), postCmd)); err != nil {
+		if out, err := runSSH(client, fmt.Sprintf("cd %s && %s%s", shellQuote(currentLink), env, postCmd)); err != nil {
 			postErr = fmt.Errorf("Post-Switch fehlgeschlagen: %v (%s)", err, strings.TrimSpace(out))
 			logf("error", postErr.Error())
 		}
@@ -206,7 +230,7 @@ func executeSymlinkSSH(client *ssh.Client, target *db.Target, release *db.Releas
 
 	// Healthcheck
 	if postErr == nil && target.HealthcheckType != "" && target.HealthcheckType != "none" {
-		postErr = runSSHHealthcheck(client, target, currentLink, logf)
+		postErr = runSSHHealthcheck(client, target, currentLink, env, logf)
 	}
 
 	if postErr != nil {
@@ -217,7 +241,7 @@ func executeSymlinkSSH(client *ssh.Client, target *db.Target, release *db.Releas
 				shellQuote(prevTarget), shellQuote(currentLink), shellQuote(currentLink), shellQuote(currentLink))
 			if _, rbErr := runSSH(client, rbCmd); rbErr == nil {
 				if postCmd != "" {
-					_, _ = runSSH(client, fmt.Sprintf("cd %s && %s", shellQuote(currentLink), postCmd))
+					_, _ = runSSH(client, fmt.Sprintf("cd %s && %s%s", shellQuote(currentLink), prevEnv, postCmd))
 				}
 				res.Status = "rolled_back"
 				logf("warn", "Auto-Rollback erfolgreich abgeschlossen.")
@@ -225,6 +249,12 @@ func executeSymlinkSSH(client *ssh.Client, target *db.Target, release *db.Releas
 			}
 		}
 		return res
+	}
+
+	if project.Name != "" {
+		if _, err := runSSH(client, fmt.Sprintf("echo %s > %s", shellQuote(project.Name), shellQuote(path.Join(root, compose.NameFile)))); err != nil {
+			logf("warn", fmt.Sprintf("Name des Docker-Stacks konnte nicht gespeichert werden: %v", err))
+		}
 	}
 
 	// Cleanup old releases keeping KeepReleases
@@ -237,6 +267,31 @@ func executeSymlinkSSH(client *ssh.Client, target *db.Target, release *db.Releas
 	res.VerifiedFiles = release.TotalFiles
 	logf("success", fmt.Sprintf("SSH-%s auf %s erfolgreich abgeschlossen.", strings.ToUpper(action), release.VersionTag))
 	return res
+}
+
+func composeFile(target *db.Target) string {
+	if target.ComposeFile == "" {
+		return "docker-compose.yml"
+	}
+	return target.ComposeFile
+}
+
+func exportEnv(assignment string) string {
+	if assignment == "" {
+		return ""
+	}
+	return "export " + shellQuote(assignment) + " && "
+}
+
+func resolveCompose(client *ssh.Client, root, releaseDir, file string, hadRelease bool) (compose.Project, error) {
+	resolved, _ := runSSH(client, "readlink -f "+shellQuote(root))
+	return compose.Resolve(compose.Host{
+		Run: func(dir, command string) (string, error) {
+			return runSSH(client, "cd "+shellQuote(dir)+" && "+command)
+		},
+		ReadFile: func(p string) (string, error) { return runSSH(client, "cat "+shellQuote(p)) },
+		Quote:    shellQuote,
+	}, compose.Request{Root: root, RootAliases: []string{strings.TrimSpace(resolved)}, ReleaseDir: releaseDir, File: file, HadRelease: hadRelease})
 }
 
 func executeMirrorSSH(client *ssh.Client, target *db.Target, release *db.Release, remoteArchive, action string, logf LogFunc, start time.Time) protocol.DeployResultPayload {
@@ -304,7 +359,7 @@ func executeMirrorSSH(client *ssh.Client, target *db.Target, release *db.Release
 	}
 
 	if postErr == nil && target.HealthcheckType != "" && target.HealthcheckType != "none" {
-		postErr = runSSHHealthcheck(client, target, root, logf)
+		postErr = runSSHHealthcheck(client, target, root, "", logf)
 	}
 
 	if postErr != nil {
@@ -330,7 +385,7 @@ func executeMirrorSSH(client *ssh.Client, target *db.Target, release *db.Release
 	return res
 }
 
-func runSSHHealthcheck(client *ssh.Client, target *db.Target, workDir string, logf LogFunc) error {
+func runSSHHealthcheck(client *ssh.Client, target *db.Target, workDir, env string, logf LogFunc) error {
 	retries := target.HealthcheckRetries
 	if retries <= 0 {
 		retries = 3
@@ -351,7 +406,7 @@ func runSSHHealthcheck(client *ssh.Client, target *db.Target, workDir string, lo
 		}
 		cmd = fmt.Sprintf("curl %s --max-time %d %s >/dev/null", curlFlags, timeout, shellQuote(target.HealthcheckTarget))
 	case "command":
-		cmd = fmt.Sprintf("cd %s && %s", shellQuote(workDir), target.HealthcheckTarget)
+		cmd = fmt.Sprintf("cd %s && %s%s", shellQuote(workDir), env, target.HealthcheckTarget)
 	case "tcp":
 		parts := strings.Split(target.HealthcheckTarget, ":")
 		if len(parts) == 2 {
@@ -419,11 +474,24 @@ func runSSH(client *ssh.Client, cmd string) (string, error) {
 		return "", err
 	}
 	defer sess.Close()
-	var buf bytes.Buffer
-	sess.Stdout = &buf
-	sess.Stderr = &buf
+	var out lockedBuffer
+	sess.Stdout = &out
+	sess.Stderr = &out
 	err = sess.Run(cmd)
-	return buf.String(), err
+	return out.buf.String(), err
+}
+
+// lockedBuffer collects stdout and stderr, which the SSH library copies at the same time. A plain
+// bytes.Buffer loses output there.
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
 }
 
 func uploadFile(sc *sftp.Client, localPath, remotePath string) error {

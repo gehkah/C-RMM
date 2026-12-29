@@ -19,7 +19,7 @@ import (
 	"github.com/releasevault/releasevault/pkg/protocol"
 )
 
-const AgentVersion = "1.1.7"
+const AgentVersion = "1.1.8"
 
 type Config struct {
 	ServerURL   string `json:"server_url"`

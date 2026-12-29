@@ -1,10 +1,12 @@
 # Changelog
 
-## Unreleased (first public pre-release)
+## 0.1.0 (first public pre-release, 2026-12-29)
 
 - Security: names of packages reported by an agent can no longer run code in the dashboard; the server only accepts real package names
 - Security: after a reset of the host secret a device has to be approved again, before the first caller with its name was trusted
 - New optional module C'RMM Vault (`./rmmctl releasevault`): own projects with versions, diffs and change notes below `/rv/`, rollout to target systems on commit with automatic rollback
+- C'RMM Vault, agent 1.1.8: every new `docker_compose` target gets its own stack name. Before, all of them were called `current`, and a rollout removed the containers of other Vault projects on the same host. Existing targets keep their name; a rollout stops before it touches another stack of that name. Update the Vault and replace older agents if you use `docker_compose`
+- C'RMM Vault: output of commands over SSH could get lost
 - C'RMM Vault, agent 1.1.7: on Windows targets `symlink` and `docker_compose` failed from the second rollout on, and commands with quotes were passed on wrongly. Replace older agents on Windows targets
 - `./rmmctl backup --no-feed` leaves out the package feed; a backup no longer fills the disk through the container log
 - CVE popup: packages left over from an older Debian or Proxmox release (no active APT source any more) are no longer offered an APT upgrade that cannot fix them. Instead they get "🧹 Remove leftover" per row and one button for all leftovers of the host. The Linux agent (1.8.1) removes a package only if it is not on the protection list, ships no service, is not loaded by a running process and the APT dry run removes nothing else; `apt autoremove` runs only if it would remove leftovers alone. Leftovers that fail these checks are marked for manual review

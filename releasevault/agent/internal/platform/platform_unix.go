@@ -43,10 +43,13 @@ func CreateSharedLink(sharedPath, destPath string, isDir bool) error {
 	return os.Symlink(absShared, destPath)
 }
 
-// RunShellCommand executes a shell command via /bin/sh -c.
-func RunShellCommand(ctx context.Context, workDir, command string) (string, error) {
+// RunShellCommand (env: additional NAME=value pairs) executes a shell command via /bin/sh -c.
+func RunShellCommand(ctx context.Context, workDir, command string, env ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, "sh", "-c", command)
 	cmd.Dir = workDir
+	if len(env) > 0 {
+		cmd.Env = append(cmd.Environ(), env...)
+	}
 	var buf bytes.Buffer
 	cmd.Stdout = &buf
 	cmd.Stderr = &buf

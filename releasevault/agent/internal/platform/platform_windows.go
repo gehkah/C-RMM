@@ -152,10 +152,13 @@ func shellCommand(ctx context.Context, command string) *exec.Cmd {
 	return cmd
 }
 
-// RunShellCommand executes a command via cmd /C on Windows.
-func RunShellCommand(ctx context.Context, workDir, command string) (string, error) {
+// RunShellCommand (env: additional NAME=value pairs) executes a command via cmd /C on Windows.
+func RunShellCommand(ctx context.Context, workDir, command string, env ...string) (string, error) {
 	cmd := shellCommand(ctx, command)
 	cmd.Dir = workDir
+	if len(env) > 0 {
+		cmd.Env = append(cmd.Environ(), env...)
+	}
 	var buf bytes.Buffer
 	cmd.Stdout = &buf
 	cmd.Stderr = &buf

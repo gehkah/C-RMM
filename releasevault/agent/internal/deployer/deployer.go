@@ -15,6 +15,7 @@ import (
 	"github.com/releasevault/releasevault/agent/internal/health"
 	"github.com/releasevault/releasevault/agent/internal/platform"
 	"github.com/releasevault/releasevault/pkg/archive"
+	"github.com/releasevault/releasevault/pkg/compose"
 	"github.com/releasevault/releasevault/pkg/manifest"
 	"github.com/releasevault/releasevault/pkg/protocol"
 )
@@ -178,20 +179,31 @@ func executeSymlink(cmd protocol.DeployCommandPayload, download DownloadFunc, lo
 		}
 	}
 
-	// Validate docker compose config before switching if strategy == docker_compose
+	// Check the Compose file and choose the project name before switching
+	var env, prevEnv []string
+	var project compose.Project
 	if cmd.Config.Strategy == "docker_compose" {
-		cf := cmd.Config.ComposeFile
-		if cf == "" {
-			cf = "docker-compose.yml"
+		logf("info", "Validiere Docker Compose Konfiguration ("+composeFile(cmd.Config)+")...")
+		project, err = resolveCompose(root, targetRelDir, composeFile(cmd.Config), state.ActiveReleaseDir != "")
+		var warnings []string
+		if err == nil {
+			warnings, err = project.Check()
 		}
-		logf("info", "Validiere Docker Compose Konfiguration ("+cf+")...")
-		ctx, cancel := context.WithTimeout(context.Background(), 1*time.Minute)
-		out, err := platform.RunShellCommand(ctx, targetRelDir, fmt.Sprintf("docker compose -f %q config -q", cf))
-		cancel()
 		if err != nil {
-			res.ErrorMessage = fmt.Sprintf("docker compose config ungültig: %v (%s)", err, strings.TrimSpace(out))
+			res.ErrorMessage = err.Error()
 			logf("error", res.ErrorMessage)
 			return res
+		}
+		logf("info", "Docker-Stack: "+project.Name)
+		for _, w := range warnings {
+			logf("warn", w)
+		}
+		if e := project.Env(); e != "" {
+			env = []string{e}
+		}
+		if project.Previous != "" && state.ActiveReleaseDir != "" {
+			// The active release may set its name itself, that stays the same with this value
+			prevEnv = []string{compose.EnvName + "=" + project.Previous}
 		}
 	}
 
@@ -210,18 +222,14 @@ func executeSymlink(cmd protocol.DeployCommandPayload, download DownloadFunc, lo
 	// 3. Post-Switch Hook (or default docker compose up)
 	postCmd := strings.TrimSpace(cmd.Config.PostSwitchCmd)
 	if cmd.Config.Strategy == "docker_compose" && postCmd == "" {
-		cf := cmd.Config.ComposeFile
-		if cf == "" {
-			cf = "docker-compose.yml"
-		}
-		postCmd = fmt.Sprintf("docker compose -f %q up -d --remove-orphans", cf)
+		postCmd = fmt.Sprintf("docker compose -f %q up -d --remove-orphans", composeFile(cmd.Config))
 	}
 
 	var activationErr error
 	if postCmd != "" {
 		logf("info", "Führe Post-Switch-Hook aus: "+postCmd)
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-		out, err := platform.RunShellCommand(ctx, currentLink, postCmd)
+		out, err := platform.RunShellCommand(ctx, currentLink, postCmd, env...)
 		cancel()
 		if strings.TrimSpace(out) != "" {
 			logf("info", strings.TrimSpace(out))
@@ -234,7 +242,7 @@ func executeSymlink(cmd protocol.DeployCommandPayload, download DownloadFunc, lo
 
 	// 4. Healthcheck
 	if activationErr == nil {
-		activationErr = health.Check(cmd.Config, currentLink, logf)
+		activationErr = health.Check(cmd.Config, currentLink, logf, env...)
 	}
 
 	// 5. Automatic Rollback on failure!
@@ -250,7 +258,7 @@ func executeSymlink(cmd protocol.DeployCommandPayload, download DownloadFunc, lo
 				if postCmd != "" {
 					logf("info", "Starte Post-Switch-Hook für wiederhergestellte Version...")
 					ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-					out, _ := platform.RunShellCommand(ctx, currentLink, postCmd)
+					out, _ := platform.RunShellCommand(ctx, currentLink, postCmd, prevEnv...)
 					cancel()
 					if strings.TrimSpace(out) != "" {
 						logf("info", strings.TrimSpace(out))
@@ -278,6 +286,11 @@ func executeSymlink(cmd protocol.DeployCommandPayload, download DownloadFunc, lo
 		UpdatedAt:         time.Now().UTC(),
 	}
 	saveState(statePath, newState)
+	if project.Name != "" {
+		if err := os.WriteFile(filepath.Join(root, compose.NameFile), []byte(project.Name+"\n"), 0o644); err != nil {
+			logf("warn", fmt.Sprintf("Name des Docker-Stacks konnte nicht gespeichert werden: %v", err))
+		}
+	}
 
 	// 7. Prune old releases (never removing active or immediate previous)
 	if cmd.Config.KeepReleases > 0 {
@@ -290,6 +303,29 @@ func executeSymlink(cmd protocol.DeployCommandPayload, download DownloadFunc, lo
 	}
 	logf("success", fmt.Sprintf("%s auf %s erfolgreich aktiviert und verifiziert.", strings.ToUpper(cmd.Action), cmd.VersionTag))
 	return res
+}
+
+func composeFile(cfg protocol.TargetConfig) string {
+	if cfg.ComposeFile == "" {
+		return "docker-compose.yml"
+	}
+	return cfg.ComposeFile
+}
+
+func resolveCompose(root, releaseDir, file string, hadRelease bool) (compose.Project, error) {
+	resolved, _ := filepath.EvalSymlinks(root)
+	return compose.Resolve(compose.Host{
+		Run: func(dir, command string) (string, error) {
+			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+			defer cancel()
+			return platform.RunShellCommand(ctx, dir, command)
+		},
+		ReadFile: func(p string) (string, error) {
+			data, err := os.ReadFile(filepath.FromSlash(p))
+			return string(data), err
+		},
+		Quote: func(s string) string { return fmt.Sprintf("%q", s) },
+	}, compose.Request{Root: root, RootAliases: []string{resolved}, ReleaseDir: releaseDir, File: file, HadRelease: hadRelease})
 }
 
 // --- Strategy B: Mirror Snapshot (for rigid paths like /etc/nginx, existing IIS folders, scripts) ---

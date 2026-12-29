@@ -64,7 +64,15 @@ Mit einem Healthcheck erkennt der Agent, ob die neue Version läuft. Wenn nicht,
 
 Der Agent muss beim Commit online sein.
 
-Unter Windows brauchen `symlink` und `docker_compose` den Agent ab Version 1.1.7. `current` fehlt dort beim Umschalten für einen kurzen Moment.
+Unter Windows brauchen `symlink` und `docker_compose` den Agent ab Version 1.1.8. `current` fehlt dort beim Umschalten für einen kurzen Moment.
+
+### Name des Docker-Stacks
+
+Bei `docker_compose` bekommt jedes neue Ziel einen eigenen Stack-Namen (`rv-<Ordner>-<Kennung>`), sodass sich mehrere Projekte auf einem Host nicht in die Quere kommen. Der Name steht im Log und auf dem Zielsystem in `.releasevault-compose-name`. Wer einen eigenen möchte, setzt `name: website` in der Compose-Datei.
+
+- Ziele, die mit einem älteren Agent als 1.1.8 oder einem älteren Server (SSH) ausgerollt wurden, heissen `current` und behalten diesen Namen, weil ein Stack unter neuem Namen mit leeren Volumes beginnt.
+- Läuft unter demselben Namen noch ein anderer Stack, bricht der Rollout ab, bevor etwas geändert wird. Dann einem der Projekte einen eigenen `name:` geben. Bestehende Volumes lassen sich weiterverwenden, indem man sie in der Compose-Datei mit `external: true` und ihrem bisherigen Namen (z. B. `name: current_data`) einträgt. Vorher eine Sicherung machen.
+- Beim Wechsel des Namens läuft der alte Stack weiter, bis man ihn von Hand beendet.
 
 ## 5. Rollen
 

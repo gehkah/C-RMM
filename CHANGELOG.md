@@ -49,3 +49,5 @@
 - Proxmox VMs are matched to their device entries by SMBIOS UUID and MAC address
 - Docker cockpit shows the container names of every stack; Docker jobs of a host wait in a queue (up to 15) instead of being refused
 - Windows agent reads the RustDesk ID only from RustDesk's own configuration, so a reinstalled client reports its new ID instead of an old cached one
+- Fixed: the package import identifies itself as `CRMM`; the community repository answers the default user agent of PowerShell with HTTP 403, so no updates arrived. The reason of a refusal is now in the worker log
+- Dashboard warns if the daily package cycle has not finished for more than 36 hours

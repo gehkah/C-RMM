@@ -101,7 +101,8 @@ function Invoke-Upstream([string]$Uri, [string]$Method = "Get", [string]$OutFile
     if ($OutFile -and $nupkgDelaySec) { Start-Sleep -Seconds $nupkgDelaySec }
     $code = 0; $r = $null
     for ($attempt = 1; $attempt -le 3; $attempt++) {
-        $p = @{ Uri = $Uri; Method = $Method; SkipHttpErrorCheck = $true; TimeoutSec = $(if ($OutFile) { 900 } else { 60 }) }
+        # Own name: the firewall of the repository answers the default user agent of PowerShell with HTTP 403
+        $p = @{ Uri = $Uri; Method = $Method; UserAgent = "CRMM"; SkipHttpErrorCheck = $true; TimeoutSec = $(if ($OutFile) { 900 } else { 60 }) }
         if ($NoRedirect) { $p.MaximumRedirection = 0; $p.ErrorAction = "SilentlyContinue" }
         if ($OutFile) { $p.OutFile = $OutFile; $p.PassThru = $true }
         try { $r = Invoke-WebRequest @p } catch { if ($attempt -lt 3) { Start-Sleep -Seconds 10; continue }; throw }
@@ -118,6 +119,8 @@ function Invoke-Upstream([string]$Uri, [string]$Method = "Get", [string]$OutFile
         break
     }
     if ($code -in 403, 429) {
+        $reason = "$($r.Content)" -replace '(?s)<(style|script).*?</\1>', '' -replace '<[^>]+>', ' ' -replace '\s+', ' '
+        Write-Host "[upstream] HTTP $code for $Uri (CF-RAY $($r.Headers['CF-RAY'])): $($reason.Substring(0, [Math]::Min(300, $reason.Length)))"
         Set-Content -LiteralPath $pauseFile -Value ([DateTimeOffset]::UtcNow.AddMinutes([Math]::Max($blockPauseMin, 1)).ToUnixTimeSeconds()) -NoNewline
         throw "RATELIMIT: the community repository answered HTTP $code, all imports pause for $blockPauseMin minutes"
     }
@@ -384,6 +387,8 @@ function Invoke-DailyCycle {
         if ($state[$id] -and ($state[$id].version -eq $v -or $state[$id].upstream -eq $v)) { $failed.Remove($id); Save-Json $failed $failedFile }
     }
     $cycle.next = -1; Save-Json $cycle $cycleFile
+    # For the warning in the dashboard, see Package-CycleStatus.ps1
+    Save-Json @{ day = $cycle.day; at = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() } (Join-Path $WebRoot "App_Data/package-cycle-last.json")
     Write-Host "[cycle] done for today: $imported packages imported or updated, $($failed.Count) failed (App_Data/package-failed.json)"
 }
 

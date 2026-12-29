@@ -3660,6 +3660,9 @@ $initialHostSpecsMapJson   = Protect-JsonForInlineScript $initialHostSpecsMapJso
 $initialHostCveMapJson     = Protect-JsonForInlineScript $initialHostCveMapJson
 $topStatsPayloadJson       = Protect-JsonForInlineScript $topStatsPayloadJson
 
+$packageCycleWarningHtml = ""
+try { . (Join-Path $PSScriptRoot "Package-CycleStatus.ps1"); $packageCycleWarningHtml = Get-PackageCycleWarning $WebRoot } catch { Write-Host "[dashboard] package cycle status: $_" }
+
 $fullHtml = @"
 <!DOCTYPE html>
 <html lang="en">
@@ -5672,6 +5675,7 @@ $fullHtml = @"
                 </div>
             </div>
 
+            $packageCycleWarningHtml
             <button type="button" id="btn-mobile-fleet-drawer" class="mobile-fleet-toggle-btn" onclick="toggleMobileFleetDrawer()">🛠️ <span id="btn-mobile-fleet-drawer-lbl">Flotten-Steuerung &amp; Massen-Aktionen einblenden ▼</span></button>
 
             <div id="fleet-wu-bar" class="deployment-header-bar" style="margin-top: -6px; background: rgba(var(--rgb-s800),0.5); padding: 10px 14px; border-radius: 6px; border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
@@ -19637,7 +19641,11 @@ $fullHtml = @"
         [/^Keine Einträge für den (.+) vorhanden\.$/, 'No entries found for `$1.'],
         [/^✏️ Standort bearbeiten:\s*(.+)$/, '✏️ Edit Location: `$1'],
         [/^Präfix:\s*(.+)$/, 'Prefix: `$1'],
-        [/^Enthält:\s*(.+)$/, 'Contains: `$1']
+        [/^Enthält:\s*(.+)$/, 'Contains: `$1'],
+        [/^⚠️ Paket-Updates stehen still: letzter vollständiger Durchlauf am (.+)$/, '⚠️ Package updates have stopped: last complete cycle on `$1'],
+        [/^⚠️ Paket-Updates stehen still: Durchlauf nicht fertig seit (.+)$/, '⚠️ Package updates have stopped: cycle not finished since `$1'],
+        [/^⚠️ Paket-Updates stehen still: Status nicht lesbar seit (.+)$/, '⚠️ Package updates have stopped: status not readable since `$1'],
+        [/^Pausiert bis (\d\d:\d\d), das Community-Repository lehnt Anfragen ab \(HTTP 403\/429\)\.$/, 'Paused until `$1, the community repository refuses requests (HTTP 403/429).']
     ];
 
     function translateRmmTextDeToEn(rawStr) {

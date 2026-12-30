@@ -19,6 +19,7 @@ from app.db import (
     update_settings,
     validate_setting_value,
 )
+from app.i18n import winpe_screen
 
 logger = logging.getLogger("windowsstager.pxe")
 
@@ -309,7 +310,7 @@ def build_winpe_stager_boot_cmd(settings: Dict[str, str]) -> str:
         '    for /r "Z:\\drivers\\winpe" %%D in (*.inf) do drvload.exe "%%D" >nul 2>&1',
         ")",
         "",
-        "echo [4/5] Kontaktiere WindowsStager API & pruefe Staging-Freigabe...",
+        "echo [4/5] Kontaktiere WindowsStager API ^& pruefe Staging-Freigabe...",
         'set "CURL_BIN=curl.exe"',
         'if exist "X:\\Windows\\System32\\curl.exe" set "CURL_BIN=X:\\Windows\\System32\\curl.exe"',
         'if not exist "X:\\Windows\\System32\\curl.exe" if exist "Z:\\tools\\curl.exe" set "CURL_BIN=Z:\\tools\\curl.exe"',
@@ -411,7 +412,7 @@ def build_winpe_stager_boot_cmd(settings: Dict[str, str]) -> str:
         ")",
         "exit /b 0",
     ]
-    return "\r\n".join(lines) + "\r\n"
+    return winpe_screen("\r\n".join(lines) + "\r\n")
 
 
 def parse_wim_editions(wim_path: Path) -> List[Dict[str, Any]]:

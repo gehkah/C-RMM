@@ -8,6 +8,7 @@ x-logging: &logging
   options: { max-size: "10m", max-file: "3" }
 
 x-rmm-env: &rmm-env
+  RMM_MAIL_LANG: ${MAIL_LANG:-en}
   TZ: ${TZ:-UTC}
   RMM_BASE_URL: https://${RMM_DOMAIN:?run ./install.sh first}
   RMM_AUTH_URL: https://${AUTH_DOMAIN:?run ./install.sh first}
@@ -280,7 +281,7 @@ services:
       RV_PUBLIC_URL: https://${RMM_DOMAIN}/rv
       RV_SECRET_KEY: ${RV_SECRET_KEY:-}
       # Language of the notification mails: en or de
-      RV_MAIL_LANG: ${RV_MAIL_LANG:-en}
+      RV_MAIL_LANG: ${MAIL_LANG:-en}
       # People come from Authelia. Only the proxy may state who is signed in.
       RV_PROXY_AUTH: "true"
       RV_PROXY_AUTH_ROLE: ${RV_DEFAULT_ROLE:-admin}

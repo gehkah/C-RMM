@@ -261,7 +261,7 @@ Die App ist auf deutsch eingestellten Telefonen deutsch, sonst englisch; umstell
 
 - Die Anmeldung läuft über Authelia. Neue Konten erhalten die Rolle aus `RV_DEFAULT_ROLE` in `.env` (Standard `admin`; möglich sind `viewer`, `editor`, `releaser`).
 - Zielsysteme brauchen einen eigenen Agenten, den Befehl zeigt die Oberfläche unter *Agents & Binaries*.
-- Benachrichtigungen per Mail sind englisch. Für deutsche Mails `RV_MAIL_LANG=de` in `.env` setzen und `docker compose up -d` ausführen.
+- Mails des Vaults und des RMM sind englisch. Für deutsche Mails `MAIL_LANG=de` in `.env` setzen und `docker compose up -d` ausführen.
 - `RV_SECRET_KEY` nie ändern, sonst sind gespeicherte Zugangsdaten verloren.
 - Mit dem mitgelieferten NPMplus ist nichts weiter nötig: Der Befehl nimmt nur die Upload-Adresse von dessen Web-Firewall aus (`data/npmplus/custom_nginx/server_proxy.conf`).
 - Ein eigener Proxy (`EDGE=external`) muss WebSockets durchlassen und Uploads bis 1 GB erlauben.

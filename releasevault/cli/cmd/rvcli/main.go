@@ -131,6 +131,7 @@ func fetchLatestManifest(cfg LocalConfig, token string) (*manifest.Manifest, str
 		return nil, "", err
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("X-RV-Lang", tr("de", "en"))
 	resp, err := httpClient().Do(req)
 	if err != nil {
 		return nil, "", err
@@ -293,6 +294,7 @@ func cmdPush(args []string) {
 		os.Exit(1)
 	}
 	req.Header.Set("Authorization", "Bearer "+*token)
+	req.Header.Set("X-RV-Lang", tr("de", "en"))
 	req.Header.Set("Content-Type", mw.FormDataContentType())
 
 	resp, err := httpClient().Do(req)

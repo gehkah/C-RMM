@@ -533,7 +533,7 @@ public class MainActivity extends Activity {
                 if (!activeRemoteHost.isEmpty()) {
                     String digitsId = activeRemoteId != null ? activeRemoteId.replace(" ", "") : "";
                     String fullConnectUrl = AppConfig.BASE_URL + "/jobs.aspx?rdconnect=1&host="
-                            + Uri.encode(activeRemoteHost) + "&id=" + Uri.encode(digitsId);
+                            + Uri.encode(activeRemoteHost) + "&id=" + Uri.encode(digitsId) + "&lang=" + tr("de", "en");
                     launchInAppCustomTabRemote(fullConnectUrl, activeRemoteHost, digitsId);
                 }
             }
@@ -1061,7 +1061,7 @@ public class MainActivity extends Activity {
     private String buildRdConnectUrl(String host, String digitsId) {
         return AppConfig.BASE_URL + "/jobs.aspx?rdconnect=1&host=" + Uri.encode(host)
                 + "&id=" + Uri.encode(digitsId != null ? digitsId : "")
-                + "&_wv=" + System.currentTimeMillis();
+                + "&lang=" + tr("de", "en") + "&_wv=" + System.currentTimeMillis();
     }
 
     private void handleRemotePageFinished(final int seq, final String url) {

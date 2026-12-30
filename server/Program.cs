@@ -28,6 +28,7 @@ public static class Program {
         { "/logo.svg", "image/svg+xml" },
         { "/manifest.webmanifest", "application/manifest+json; charset=utf-8" },
         { "/rmm-pwa-sw.js", "text/javascript; charset=utf-8" },
+        { "/rmm-lang-en.js", "text/javascript; charset=utf-8" },
         { "/install-windows.ps1", "text/plain; charset=utf-8" },
         { "/ad-rollout.ps1", "text/plain; charset=utf-8" }
     };

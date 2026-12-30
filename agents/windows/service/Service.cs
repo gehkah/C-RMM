@@ -419,6 +419,11 @@ namespace Crmm.Agent {
             } catch {}
         }
 
+        /// <summary>Text for the users of the device in the language Windows was installed in (the service itself has none).</summary>
+        private static string SystemText(string de, string en) {
+            return System.Globalization.CultureInfo.InstalledUICulture.TwoLetterISOLanguageName == "de" ? de : en;
+        }
+
         private static bool RunProcessWithTimeout(ProcessStartInfo psi, int timeoutMs, List<string> outputLines, StreamWriter pipeWriter, bool includeStdErr, out int exitCode) {
             exitCode = -1;
             var ioLock = new object();
@@ -4229,7 +4234,7 @@ namespace Crmm.Agent {
                         try {
                             var psiShutdown = new ProcessStartInfo {
                                 FileName = Path.Combine(Environment.SystemDirectory, "shutdown.exe"),
-                                Arguments = "/r /t 30 /c \"Geplanter Hyper-V Wartungs-Neustart (CRMM) in 30 Sekunden – alle VMs wurden sauber heruntergefahren.\"",
+                                Arguments = "/r /t 30 /c \"" + SystemText("Geplanter Hyper-V Wartungs-Neustart (CRMM) in 30 Sekunden – alle VMs wurden sauber heruntergefahren.", "Scheduled Hyper-V maintenance restart (CRMM) in 30 seconds – all VMs were shut down cleanly.") + "\"",
                                 CreateNoWindow = true,
                                 UseShellExecute = false
                             };
@@ -4354,7 +4359,7 @@ namespace Crmm.Agent {
                     try {
                         var psiShutdown = new ProcessStartInfo {
                             FileName = Path.Combine(Environment.SystemDirectory, "shutdown.exe"),
-                            Arguments = "/r /t 60 /c \"Geplanter System-Neustart durch IT-Wartung (CRMM) in 60 Sekunden. Bitte speichern Sie Ihre Arbeit.\"",
+                            Arguments = "/r /t 60 /c \"" + SystemText("Geplanter System-Neustart durch IT-Wartung (CRMM) in 60 Sekunden. Bitte speichern Sie Ihre Arbeit.", "Scheduled restart by IT maintenance (CRMM) in 60 seconds. Please save your work.") + "\"",
                             CreateNoWindow = true,
                             UseShellExecute = false
                         };

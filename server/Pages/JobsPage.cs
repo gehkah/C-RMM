@@ -2361,7 +2361,7 @@ public sealed class JobsPage : PageBase {
                 // Cross-Site-sicherer Top-Level-GET Redirect mit 180s AEAD Einmal-Ticket (kompatibel mit Authelia SameSite=Lax, niemals Passwort/ID in URL oder Logs!)
                 string rmtTicket = string.IsNullOrEmpty(AppConfig.RustDeskWebUrl) ? "" : CreateRemoteTicket(js, who.Username, connectRdId, rdPwd, targetHost, 180);
                 if (!string.IsNullOrEmpty(rmtTicket)) {
-                    Response.Redirect(AppConfig.RustDeskWebUrl + "/api-connect?ticket=" + rmtTicket, false);
+                    Response.Redirect(AppConfig.RustDeskWebUrl + "/api-connect?ticket=" + rmtTicket + (Regex.IsMatch(Request.QueryString["lang"] ?? "", "^(de|en)$") ? "&lang=" + Request.QueryString["lang"] : ""), false);
                     Context.ApplicationInstance.CompleteRequest();
                     return;
                 }

@@ -4,6 +4,8 @@
 
 Installiert Windows 11 und Windows Server 2022 über das Netzwerk (PXE), auch mit aktivem Secure Boot. Danach richtet er den RMM-Agenten, RustDesk und die gewählten Pakete ein. Das fertige Gerät erscheint im Dashboard in der Quarantäne.
 
+Die Oberfläche startet englisch; die Schaltfläche **🌐** oben schaltet auf Deutsch um.
+
 ## 1. Voraussetzungen
 
 | Was | Anforderung |
@@ -59,6 +61,7 @@ Das Skript installiert Docker, baut alles und zeigt am Ende Adresse und Passwort
 | Update | Neue Dateien darüberkopieren, dann `./install.sh` |
 | Sicherung | `docker compose stop`, Ordner `data` (ohne `isos`, `smb`, `tftp`) und `.env` sichern, `docker compose start` |
 | Passwort ändern | `STAGER_ADMIN_PASSWORD` in `.env`, dann `docker compose up -d` |
+| Sprache der Installationsbildschirme | `STAGER_LANG=de` oder `en` in `.env`, `docker compose up -d`, danach die ISO erneut für PXE aktivieren |
 | Adresse geändert | `STAGER_SERVER_IP` in `.env`, `docker compose up -d`, danach die ISO erneut für PXE aktivieren |
 
 ## 6. Sicherheit

@@ -4,7 +4,7 @@
 
 Installs Windows 11 and Windows Server 2022 over the network (PXE), also with Secure Boot enabled. Afterwards it sets up the RMM agent, RustDesk and the selected packages. The finished device appears in the quarantine of the dashboard.
 
-The web interface is in German. This guide gives the German labels in italics.
+The web interface starts in English; the **🌐** button at the top switches to German.
 
 ## 1. Requirements
 
@@ -34,9 +34,9 @@ The script installs Docker, builds everything and shows the address and password
 
 ## 3. Set up
 
-1. Copy the **Windows ISO** to `data/isos` (e.g. with `scp`) and import it in the web interface under *ISOs & Treiber* (ISOs and drivers).
+1. Copy the **Windows ISO** to `data/isos` (e.g. with `scp`) and import it in the web interface under *ISOs & drivers*.
 2. Enter the **bootstrap token**: `./rmmctl enroll` on the RMM server shows the commands, and the value after `X-Bootstrap-Token:` is the token. Save it in the web interface with the RMM server. Without a token the RMM accepts only a few new devices per location.
-3. Adjust the **profile** (*Staging-Profile*): edition, language, time zone, local administrator password, packages. The catalogue comes from the RMM feed. `crmm-agent` is always included.
+3. Adjust the **profile** (*Staging profiles*): edition, language, time zone, local administrator password, packages. The catalogue comes from the RMM feed. `crmm-agent` is always included.
 4. `data/config/initial_profile_passwords.txt` contains the initial passwords of the two sample profiles. Set your own and delete the file.
 5. If necessary, upload **drivers** for WinPE (network, storage) as a ZIP file. It must contain the `.inf`, `.sys` and `.cat` files, not setup programs.
 
@@ -46,7 +46,7 @@ The script installs Docker, builds everything and shows the address and password
 
 1. Start the PC from the network (usually F12, *IPv4 PXE*). On a running Windows you can also use the helper program at `https://STAGER-IP/pxe`.
 2. The PC reports to the stager and waits. Nothing happens without approval.
-3. Select a name and profile in the web interface and **approve** the PC (*Freigabe*).
+3. Select a name and profile in the web interface and **approve** the PC.
 4. Windows, agent, RustDesk and packages are installed. The web interface shows the progress.
 5. Approve the new device in the quarantine of the RMM dashboard.
 
@@ -61,6 +61,7 @@ The script installs Docker, builds everything and shows the address and password
 | Update | Copy the new files over the old ones, then run `./install.sh` |
 | Backup | `docker compose stop`, save the `data` folder (without `isos`, `smb`, `tftp`) and `.env`, `docker compose start` |
 | Change the password | `STAGER_ADMIN_PASSWORD` in `.env`, then `docker compose up -d` |
+| Language of the installation screens | `STAGER_LANG=en` or `de` in `.env`, `docker compose up -d`, then activate the ISO for PXE again |
 | Address changed | `STAGER_SERVER_IP` in `.env`, `docker compose up -d`, then activate the ISO for PXE again |
 
 ## 6. Security

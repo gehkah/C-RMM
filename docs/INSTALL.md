@@ -129,7 +129,7 @@ For Windows, first set a password under **Kiosk Password** in the dashboard. Unt
 sudo ./rmmctl android --accept-sdk-license
 ```
 
-The build downloads the Android SDK from Google. Read the [licence](https://developer.android.com/studio/terms) first. Then click **Android App** in the dashboard and scan the QR code. The app only works with a certificate that the phone trusts, so Let's Encrypt is the easiest choice. The app itself is in German.
+The build downloads the Android SDK from Google. Read the [licence](https://developer.android.com/studio/terms) first. Then click **Android App** in the dashboard and scan the QR code. The app only works with a certificate that the phone trusts, so Let's Encrypt is the easiest choice. The app follows the language of the phone.
 
 **Install new PCs over the network (optional):** see [WindowsStager](STAGER.md).
 
@@ -156,8 +156,6 @@ The build downloads the Android SDK from Google. Read the [licence](https://deve
 
 ## Troubleshooting
 
-Some messages are in German; they are quoted here as they appear.
-
 | Symptom | Cause and solution |
 | --- | --- |
 | Certificate error in the browser | `caddy`: DNS or port 443 cannot be reached, `sudo ./rmmctl logs proxy`. `npmplus`: repeat `sudo ./rmmctl npmplus-setup` with a valid token |
@@ -168,6 +166,6 @@ Some messages are in German; they are quoted here as they appear.
 | `crmm-agent` is not found | `sudo ./rmmctl logs agent-builder`, then `sudo docker compose up -d agent-builder` |
 | The installation reports an overlapping network | Change `DOCKER_NET_PREFIX` in `.env`, e.g. to `172.31.99` (with `npmplus` also `TRUSTED_PROXY`, in this example `172.31.99.3/32`), then run `sudo docker compose down` and `sudo ./install.sh` |
 | A client gets 404 when downloading | The bootstrap token is wrong or outdated, get a new command with `rmmctl enroll` |
-| Remote control: "RustDesk-Client antwortet nicht" or a black picture | `sudo ./rmmctl logs remote-web`; end the session in the menu at the bottom left and open it again |
+| Remote control: "The RustDesk client does not respond" or a black picture | `sudo ./rmmctl logs remote-web`; end the session in the menu at the bottom left and open it again |
 | Remote control: device cannot be reached | Update RustDesk on the device. The device must be able to reach `https://remote.example.com` |
 | Login locked after failed attempts | Wait 15 minutes |

@@ -978,7 +978,7 @@ async function loadDrivers() {
         return `<div class="profile-card">
             <div>
                 <strong style="color:var(--accent);">${titles[k]}</strong>
-                <div class="hint" style="margin:6px 0;">Gefundene <code>.inf</code>-Dateien: <b>${list.length}</b></div>
+                <div class="hint" style="margin:6px 0;"><code>.inf</code>-Dateien gefunden: <b>${list.length}</b></div>
                 <div class="mono hint" style="max-height:110px; overflow-y:auto;">
                     ${list.length ? list.map(f => `• ${esc(f)}`).join("<br>") : "Noch keine Treiber hinterlegt."}
                 </div>

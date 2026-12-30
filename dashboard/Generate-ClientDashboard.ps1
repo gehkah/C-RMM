@@ -3674,6 +3674,7 @@ $fullHtml = @"
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <link rel="manifest" href="/manifest.webmanifest">
+    <script src="/rmm-lang-en.js"></script>
     <link rel="icon" href="/favicon.ico" sizes="16x16 24x24 32x32">
     <link rel="icon" type="image/svg+xml" href="/logo.svg">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -6816,6 +6817,7 @@ $fullHtml = @"
         }
         const serverConnectUrl = '/jobs.aspx?rdconnect=1&host=' + encodeURIComponent(cleanHost) +
             '&id=' + encodeURIComponent(cleanId) +
+            '&lang=' + (window.rmmLang === 'de' ? 'de' : 'en') +
             '&t=' + Date.now();
         window.open(serverConnectUrl, 'rmm_remote_web');
 
@@ -7897,7 +7899,10 @@ $fullHtml = @"
 
     function writeLinuxTermLocalLine(msg) {
         if (_linuxTermState.xterm) {
-            _linuxTermState.xterm.writeln(msg);
+            // Colour codes around the text stay, own messages follow the language of the dashboard
+            var shown = String(msg);
+            if (window.rmmLang === 'en') shown = shown.split(/(\x1b\[[0-9;]*m)/).map(translateRmmTextDeToEn).join('');
+            _linuxTermState.xterm.writeln(shown);
         } else if (_linuxTermState.fallbackPre) {
             _linuxTermState.fallbackPre.textContent += msg.replace(/\x1b\[[0-9;]*m/g, '') + '\n';
             _linuxTermState.fallbackPre.scrollTop = _linuxTermState.fallbackPre.scrollHeight;
@@ -19918,6 +19923,11 @@ $fullHtml = @"
         if (Object.prototype.hasOwnProperty.call(rmmAttrDeToEn, trimmed)) {
             return lead + rmmAttrDeToEn[trimmed] + trail;
         }
+        // Messages of the server and the agents
+        if (window.rmmMessages) {
+            var message = window.rmmMessages.translate(trimmed, translateRmmTextDeToEn);
+            if (message !== trimmed) return lead + message + trail;
+        }
         for (var i = 0; i < rmmRegexRules.length; i++) {
             var rule = rmmRegexRules[i];
             if (rule[0].test(trimmed)) {
@@ -19926,6 +19936,16 @@ $fullHtml = @"
         }
         return rawStr;
     }
+
+    // Dialogs of the browser are not part of the page, so their text is translated line by line before they open
+    ['alert', 'confirm', 'prompt'].forEach(function(name) {
+        var original = window[name].bind(window);
+        window[name] = function(text, preset) {
+            var shown = String(text === undefined ? '' : text);
+            if (window.rmmLang === 'en') shown = shown.split('\n').map(translateRmmTextDeToEn).join('\n');
+            return name === 'prompt' ? original(shown, preset) : original(shown);
+        };
+    });
 
     function applyRmmDomTranslation(rootNode) {
         if (window._rmmApplyingI18n) return;
@@ -19945,7 +19965,7 @@ $fullHtml = @"
                 if (!curVal || !curVal.trim()) continue;
 
                 if (isEn) {
-                    if (tNode._origDe === undefined || (tNode._lastEn !== undefined && curVal !== tNode._lastEn)) {
+                    if (tNode._origDe === undefined || (curVal !== tNode._origDe && curVal !== tNode._lastEn)) {
                         tNode._origDe = curVal;
                     }
                     var enVal = translateRmmTextDeToEn(tNode._origDe);
@@ -19961,13 +19981,14 @@ $fullHtml = @"
             }
 
             // 2. Attributes (title, placeholder)
-            var elems = root.querySelectorAll ? root.querySelectorAll('[title], [placeholder]') : [];
+            var elems = root.querySelectorAll ? Array.prototype.slice.call(root.querySelectorAll('[title], [placeholder]')) : [];
+            if (root.hasAttribute && (root.hasAttribute('title') || root.hasAttribute('placeholder'))) elems.push(root);
             for (var i = 0; i < elems.length; i++) {
                 var el = elems[i];
                 if (el.hasAttribute('title')) {
                     var curTitle = el.getAttribute('title');
                     if (isEn) {
-                        if (el._origTitleDe === undefined || (el._lastTitleEn !== undefined && curTitle !== el._lastTitleEn)) {
+                        if (el._origTitleDe === undefined || (curTitle !== el._origTitleDe && curTitle !== el._lastTitleEn)) {
                             el._origTitleDe = curTitle;
                         }
                         var enTitle = translateRmmTextDeToEn(el._origTitleDe);
@@ -19997,7 +20018,7 @@ $fullHtml = @"
                 if (el.hasAttribute('placeholder')) {
                     var curPh = el.getAttribute('placeholder');
                     if (isEn) {
-                        if (el._origPhDe === undefined || (el._lastPhEn !== undefined && curPh !== el._lastPhEn)) {
+                        if (el._origPhDe === undefined || (curPh !== el._origPhDe && curPh !== el._lastPhEn)) {
                             el._origPhDe = curPh;
                         }
                         var enPh = translateRmmTextDeToEn(el._origPhDe);
@@ -20077,7 +20098,7 @@ $fullHtml = @"
         if (!window._rmmI18nObserver) return;
         if (window.rmmLang === 'en') {
             if (!window._rmmI18nObserverActive) {
-                window._rmmI18nObserver.observe(document.body, { childList: true, subtree: true });
+                window._rmmI18nObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['title', 'placeholder'] });
                 window._rmmI18nObserverActive = true;
             }
         } else if (window._rmmI18nObserverActive) {

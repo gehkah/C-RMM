@@ -1,4 +1,4 @@
-import { ui, messages } from './en'
+import { ui, messages as list } from './en'
 
 // Same setting (rmm_ui_lang) and same default as the C'RMM dashboard
 const KEY = 'rmm_ui_lang'
@@ -35,6 +35,8 @@ export function tr(text: string | TemplateStringsArray, ...values: unknown[]): s
 
 /** Address of a download that exists in both languages */
 export const withLang = (url: string) => `${url}?lang=${LANG}`
+
+const messages: Record<string, string> = list
 
 // Longer texts first, so that a general pattern does not win over a specific one
 const patterns = Object.keys(messages)

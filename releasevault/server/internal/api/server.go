@@ -180,7 +180,7 @@ func (s *Server) Routes() http.Handler {
 	// SPA Frontend
 	mux.HandleFunc("/", s.handleSPA)
 
-	return withSecurityHeaders(mux)
+	return withSecurityHeaders(withErrorLanguage(mux))
 }
 
 func withSecurityHeaders(next http.Handler) http.Handler {

@@ -351,7 +351,7 @@ if ($Action -ne 'scan') {
     $Server = $Server.Trim().TrimEnd('/')
     $Token = Resolve-VaultToken $Token $Server
     if ([string]::IsNullOrWhiteSpace($Token)) { throw (T "API-Token fehlt! Einmalig speichern mit: pwsh push_release.ps1 save-token -Server $Server" "API token missing! Store it once with: pwsh push_release.ps1 save-token -Server $Server") }
-    $headers = @{ Authorization = "Bearer $Token" }
+    $headers = @{ Authorization = "Bearer $Token"; 'X-RV-Lang' = (T 'de' 'en') }
 }
 
 if ($Action -eq 'projects') {
@@ -526,6 +526,7 @@ if ($Action -eq 'push') {
         $httpClient = [System.Net.Http.HttpClient]::new()
         $httpClient.Timeout = [TimeSpan]::FromMinutes(10)
         $httpClient.DefaultRequestHeaders.Authorization = [System.Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer', $Token.Trim())
+        $httpClient.DefaultRequestHeaders.Add('X-RV-Lang', (T 'de' 'en'))
         $httpClient.DefaultRequestHeaders.UserAgent.ParseAdd('ReleaseVault-CLI/1.1')
         try {
             $form = [System.Net.Http.MultipartFormDataContent]::new()

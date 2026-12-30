@@ -1,6 +1,7 @@
 import RFB from '/novnc/core/rfb.js';
 import keysyms from '/novnc/core/input/keysymdef.js';
 
+const tr = (de, en) => document.documentElement.lang === 'de' ? de : en;
 const $ = id => document.getElementById(id);
 const host = new URLSearchParams(location.search).get('host');
 if (host) { $('host').textContent = host; document.title = host + ' – ' + document.title; }
@@ -9,14 +10,14 @@ let rfb, lastClip = '', ended = false;
 function show(text, again) { $('statustext').textContent = text; $('again').hidden = !again; $('status').hidden = false; }
 
 function open() {
-  show('Sitzung wird gestartet …', false);
+  show(tr('Sitzung wird gestartet …', 'Starting session …'), false);
   rfb = new RFB($('screen'), 'wss://' + location.host + '/ws');
   rfb.resizeSession = true;      // the desktop follows the browser window
   rfb.scaleViewport = true;
   rfb.background = '#0b1120';
   rfb.qualityLevel = 7;
   rfb.addEventListener('connect', () => { $('status').hidden = true; rfb.focus(); pushClipboard(); });
-  rfb.addEventListener('disconnect', () => ended || show('Die Verbindung zur Sitzung ist unterbrochen.', true));
+  rfb.addEventListener('disconnect', () => ended || show(tr('Die Verbindung zur Sitzung ist unterbrochen.', 'The connection to the session was interrupted.'), true));
   rfb.addEventListener('clipboard', e => {
     lastClip = $('cliptext').value = e.detail.text;
     navigator.clipboard?.writeText(e.detail.text).catch(() => {});
@@ -37,7 +38,7 @@ $('toggle').onclick = () => { $('menu').hidden = !$('menu').hidden; };
 $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 $('clip').onclick = () => $('clipbox').showModal();
 $('clipsend').onclick = () => { lastClip = $('cliptext').value; rfb.clipboardPasteFrom(lastClip); };
-$('end').onclick = async () => { ended = true; await fetch('/end', { method: 'POST' }); show('Sitzung beendet.', true); };
+$('end').onclick = async () => { ended = true; await fetch('/end', { method: 'POST' }); show(tr('Sitzung beendet.', 'Session ended.'), true); };
 
 // On-screen keyboard of phones and tablets: typed characters are sent one by one
 const touch = $('touch'), filler = '__';

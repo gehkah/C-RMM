@@ -9,6 +9,7 @@ from xml.sax.saxutils import escape as xml_escape
 from app.choco_sync import RMM_CA_FILE, validate_package_ids
 from app.db import extract_site_key_value, merge_settings_with_rmm_target
 from app.enforce import ALWAYS_ON_PS1, BLOAT_PATTERNS, build_enforce_ps1
+from app.i18n import stage_script
 
 SAFE_HOSTNAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9\-]{0,14}$")
 SAFE_SECRET_RE = re.compile(r"^[A-Za-z0-9\-]{16,128}$")
@@ -361,10 +362,10 @@ $LogDir = "C:\\ProgramData\\CRMM"
 if (-not (Test-Path $LogDir)) {{ New-Item -Path $LogDir -ItemType Directory -Force | Out-Null }}
 $StageLog = Join-Path $LogDir "staging_provision.log"
 
-function Write-StageLog([string]$Message, [string]$Status = "provisioning_choco", [int]$Pct = -1) {{
+function Write-StageLog([string]$Message, [string]$Status = "provisioning_choco", [int]$Pct = -1, [string]$Shown = "") {{
     $ts = Get-Date -Format "dd.MM.yyyy HH:mm:ss"
     $line = "[$ts] $Message"
-    Write-Host $line -ForegroundColor Cyan
+    if ($Shown) {{ Write-Host "[$ts] $Shown" -ForegroundColor Cyan }} else {{ Write-Host $line -ForegroundColor Cyan }}
     try {{ Add-Content -Path $StageLog -Value $line -Encoding UTF8 }} catch {{}}
     if ($Pct -ge 0 -and $StagerUrl -and $ProgressToken) {{
         try {{
@@ -883,7 +884,7 @@ if ($stageSucceeded) {
     try { & rundll32.exe user32.dll,LockWorkStation } catch {}
 }
 """
-    return script
+    return stage_script(script)
 
 
 def build_autounattend_xml(

@@ -16,7 +16,7 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("PXE-Boot Starter")]
-[assembly: AssemblyDescription("Startet dieses UEFI-Gerät einmalig per PXE (BootNext) für C'RMM WindowsStager")]
+[assembly: AssemblyDescription("Boots this UEFI device over PXE once (BootNext) for C'RMM WindowsStager")]
 [assembly: AssemblyCompany("C'RMM contributors")]
 [assembly: AssemblyProduct("C'RMM WindowsStager")]
 [assembly: AssemblyVersion("1.2.0.0")]
@@ -24,6 +24,13 @@ using Microsoft.Win32;
 
 namespace CrmmPxeBoot
 {
+    /// <summary>German on German systems, otherwise English.</summary>
+    internal static class Lang
+    {
+        private static readonly bool German = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "de";
+        public static string T(string de, string en) { return German ? de : en; }
+    }
+
     internal sealed class FirmwareEntry
     {
         public string Guid { get; set; }
@@ -34,7 +41,7 @@ namespace CrmmPxeBoot
 
         public override string ToString()
         {
-            string tag = IsIpv4Pxe ? "[EMPFOHLEN · IPv4 PXE] " : (IsIpv6Pxe ? "[IPv6 PXE] " : "");
+            string tag = IsIpv4Pxe ? Lang.T("[EMPFOHLEN · IPv4 PXE] ", "[RECOMMENDED · IPv4 PXE] ") : (IsIpv6Pxe ? "[IPv6 PXE] " : "");
             return tag + Description + "  (" + Guid + ")";
         }
     }
@@ -114,7 +121,7 @@ namespace CrmmPxeBoot
 
             if (rc != 0)
             {
-                errorMsg = "bcdedit /enum firmware fehlgeschlagen (Exit " + rc + "). Läuft dieses Gerät im Legacy-BIOS/MBR-Modus oder ohne Admin-Rechte?";
+                errorMsg = Lang.T("bcdedit /enum firmware fehlgeschlagen (Exit ", "bcdedit /enum firmware failed (exit ") + rc + Lang.T("). Läuft dieses Gerät im Legacy-BIOS/MBR-Modus oder ohne Admin-Rechte?", "). Does this device run in legacy BIOS/MBR mode or without administrator rights?");
                 return new List<FirmwareEntry>();
             }
 
@@ -313,16 +320,16 @@ namespace CrmmPxeBoot
             int rc = RunProcess(bcdedit, "/set \"{fwbootmgr}\" bootsequence \"" + firmwareGuid + "\"", out stdout, out stderr);
             if (rc != 0)
             {
-                error = "bcdedit konnte BootNext nicht setzen (Exit " + rc + "):\n" + (stdout + "\n" + stderr).Trim();
+                error = Lang.T("bcdedit konnte BootNext nicht setzen (Exit ", "bcdedit could not set BootNext (exit ") + rc + "):\n" + (stdout + "\n" + stderr).Trim();
                 return false;
             }
 
             string shutdown = ResolveSystemTool("shutdown.exe");
             string sOut, sErr;
-            int sRc = RunProcess(shutdown, "/r /t 2 /f /c \"C'RMM WindowsStager: Einmaliger UEFI-PXE-Boot (BootNext) aktiviert.\"", out sOut, out sErr);
+            int sRc = RunProcess(shutdown, "/r /t 2 /f /c \"" + Lang.T("C'RMM WindowsStager: Einmaliger UEFI-PXE-Boot (BootNext) aktiviert.", "C'RMM WindowsStager: one-time UEFI PXE boot (BootNext) activated.") + "\"", out sOut, out sErr);
             if (sRc != 0)
             {
-                error = "BootNext wurde gesetzt, aber Neustart (shutdown.exe) meldete Exit " + sRc + ":\n" + (sOut + "\n" + sErr).Trim();
+                error = Lang.T("BootNext wurde gesetzt, aber Neustart (shutdown.exe) meldete Exit ", "BootNext was set, but the restart (shutdown.exe) returned exit code ") + sRc + ":\n" + (sOut + "\n" + sErr).Trim();
                 return false;
             }
             return true;
@@ -336,7 +343,7 @@ namespace CrmmPxeBoot
             int rc = RunProcess(shutdown, "/r /fw /t 1 /f", out sOut, out sErr);
             if (rc != 0)
             {
-                error = "Direktstart ins UEFI-Menü fehlgeschlagen (Exit " + rc + "):\n" + (sOut + "\n" + sErr).Trim();
+                error = Lang.T("Direktstart ins UEFI-Menü fehlgeschlagen (Exit ", "Starting directly into the UEFI menu failed (exit ") + rc + "):\n" + (sOut + "\n" + sErr).Trim();
                 return false;
             }
             return true;
@@ -440,7 +447,7 @@ namespace CrmmPxeBoot
             _nic = FirmwareHelper.GetPrimaryEthernetNic();
             _rmmSecret = FirmwareHelper.ReadExistingRmmHostSecret();
 
-            Text = "C'RMM WindowsStager – 1-Klick PXE-Boot (BootNext)";
+            Text = Lang.T("C'RMM WindowsStager – 1-Klick PXE-Boot (BootNext)", "C'RMM WindowsStager – 1-click PXE boot (BootNext)");
             ClientSize = new Size(640, 445);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -466,7 +473,7 @@ namespace CrmmPxeBoot
 
             var lblTitle = new Label
             {
-                Text = "🛡️ C'RMM WindowsStager – PXE-Netzwerkboot",
+                Text = Lang.T("🛡️ C'RMM WindowsStager – PXE-Netzwerkboot", "🛡️ C'RMM WindowsStager – PXE network boot"),
                 Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
                 ForeColor = Accent,
                 Location = new Point(14, 10),
@@ -474,7 +481,7 @@ namespace CrmmPxeBoot
             };
             var lblSub = new Label
             {
-                Text = "Setzt UEFI BootNext einmalig auf PXE IPv4 (BIOS-Bootreihenfolge bleibt dauerhaft unverändert).",
+                Text = Lang.T("Setzt UEFI BootNext einmalig auf PXE IPv4 (BIOS-Bootreihenfolge bleibt dauerhaft unverändert).", "Sets UEFI BootNext to PXE IPv4 once (the BIOS boot order stays unchanged)."),
                 Font = new Font("Segoe UI", 8.5f, FontStyle.Regular),
                 ForeColor = TextMuted,
                 Location = new Point(15, 38),
@@ -494,18 +501,18 @@ namespace CrmmPxeBoot
             infoCard.Paint += PaintBorder;
 
             string hostName = Environment.MachineName;
-            string macText = _nic != null ? (_nic.MacFormatted + "  (" + _nic.Ipv4 + ")") : "Keine aktive LAN-Karte erkannt";
+            string macText = _nic != null ? (_nic.MacFormatted + "  (" + _nic.Ipv4 + ")") : Lang.T("Keine aktive LAN-Karte erkannt", "No active LAN card detected");
             string nicDesc = _nic != null ? _nic.Name : "--";
             bool hasSecret = !string.IsNullOrEmpty(_rmmSecret);
 
-            infoCard.Controls.Add(MakeLabel("GERÄTE-IDENTITÄT (FÜR DIE FREIGABE IM WINDOWSSTAGER)", 14, 10, 8f, FontStyle.Bold, Accent));
-            infoCard.Controls.Add(MakeLabel("Aktueller Hostname:", 14, 34, 9f, FontStyle.Regular, TextMuted));
+            infoCard.Controls.Add(MakeLabel(Lang.T("GERÄTE-IDENTITÄT (FÜR DIE FREIGABE IM WINDOWSSTAGER)", "DEVICE IDENTITY (FOR THE APPROVAL IN WINDOWSSTAGER)"), 14, 10, 8f, FontStyle.Bold, Accent));
+            infoCard.Controls.Add(MakeLabel(Lang.T("Aktueller Hostname:", "Current host name:"), 14, 34, 9f, FontStyle.Regular, TextMuted));
             infoCard.Controls.Add(MakeLabel(hostName, 155, 33, 9.5f, FontStyle.Bold, TextMain));
 
-            infoCard.Controls.Add(MakeLabel("Aktive LAN-MAC / IP:", 14, 58, 9f, FontStyle.Regular, TextMuted));
+            infoCard.Controls.Add(MakeLabel(Lang.T("Aktive LAN-MAC / IP:", "Active LAN MAC / IP:"), 14, 58, 9f, FontStyle.Regular, TextMuted));
             infoCard.Controls.Add(MakeLabel(macText, 155, 57, 9.5f, FontStyle.Bold, TextMain, true));
 
-            infoCard.Controls.Add(MakeLabel("Netzwerkadapter:", 14, 81, 8.5f, FontStyle.Regular, TextMuted));
+            infoCard.Controls.Add(MakeLabel(Lang.T("Netzwerkadapter:", "Network adapter:"), 14, 81, 8.5f, FontStyle.Regular, TextMuted));
             var lblNic = MakeLabel(nicDesc, 155, 81, 8.5f, FontStyle.Regular, TextMuted);
             lblNic.AutoSize = false;
             lblNic.Size = new Size(310, 18);
@@ -513,30 +520,30 @@ namespace CrmmPxeBoot
             infoCard.Controls.Add(lblNic);
 
             string rmmStatus = hasSecret
-                ? "✓ Im RMM registriert (X-Host-Secret vorhanden)"
-                : "Kein lokales CRMM-Secret gefunden (Neugerät / Fremdsystem)";
-            infoCard.Controls.Add(MakeLabel("CRMM-Status:", 14, 102, 8.5f, FontStyle.Regular, TextMuted));
+                ? Lang.T("✓ Im RMM registriert (X-Host-Secret vorhanden)", "✓ Registered in the RMM (X-Host-Secret present)")
+                : Lang.T("Kein lokales CRMM-Secret gefunden (Neugerät / Fremdsystem)", "No local CRMM secret found (new device / foreign system)");
+            infoCard.Controls.Add(MakeLabel(Lang.T("CRMM-Status:", "CRMM state:"), 14, 102, 8.5f, FontStyle.Regular, TextMuted));
             infoCard.Controls.Add(MakeLabel(rmmStatus, 155, 102, 8.5f, FontStyle.Bold, hasSecret ? SuccessText : TextMuted));
 
-            var btnCopyMac = MakeFlatButton("📋 MAC kopieren", 472, 28, 122, 28, BgInput, TextMain);
+            var btnCopyMac = MakeFlatButton(Lang.T("📋 MAC kopieren", "📋 Copy MAC"), 472, 28, 122, 28, BgInput, TextMain);
             btnCopyMac.Click += (s, e) =>
             {
                 string copyVal = _nic != null ? _nic.MacFormatted : hostName;
                 Clipboard.SetText(copyVal);
-                MessageBox.Show("MAC-Adresse in Zwischenablage kopiert:\n" + copyVal, "Kopiert", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(Lang.T("MAC-Adresse in Zwischenablage kopiert:\n", "MAC address copied to the clipboard:\n") + copyVal, Lang.T("Kopiert", "Copied"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             };
             infoCard.Controls.Add(btnCopyMac);
 
             if (hasSecret)
             {
-                var btnCopySecret = MakeFlatButton("🔑 RMM-Secret", 472, 62, 122, 28, BgInput, WarnText);
+                var btnCopySecret = MakeFlatButton(Lang.T("🔑 RMM-Secret", "🔑 RMM secret"), 472, 62, 122, 28, BgInput, WarnText);
                 btnCopySecret.Click += (s, e) =>
                 {
                     Clipboard.SetText(_rmmSecret);
                     MessageBox.Show(
-                        "Bestehendes X-Host-Secret für '" + hostName + "' in die Zwischenablage kopiert!\n\n" +
-                        "Tipp: Beim Re-Staging unter gleichem Hostnamen im WindowsStager ins Feld 'Vorhandenes X-Host-Secret beibehalten' einfügen (verhindert 401-Konflikt).",
-                        "X-Host-Secret kopiert",
+                        Lang.T("Bestehendes X-Host-Secret für '", "Existing X-Host-Secret for '") + hostName + Lang.T("' in die Zwischenablage kopiert!\n\n", "' copied to the clipboard!\n\n") +
+                        Lang.T("Tipp: Beim Re-Staging unter gleichem Hostnamen im WindowsStager ins Feld 'Vorhandenes X-Host-Secret beibehalten' einfügen (verhindert 401-Konflikt).", "Tip: when re-staging with the same host name, paste it into the field 'keep the existing X-Host-Secret' in WindowsStager (avoids the 401 conflict)."),
+                        Lang.T("X-Host-Secret kopiert", "X-Host-Secret copied"),
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Information);
                 };
@@ -554,7 +561,7 @@ namespace CrmmPxeBoot
             };
             bootCard.Paint += PaintBorder;
 
-            bootCard.Controls.Add(MakeLabel("UEFI FIRMWARE BOOT-ZIEL (EINMALIGER BOOTNEXT-EINTRAG)", 14, 11, 8f, FontStyle.Bold, Accent));
+            bootCard.Controls.Add(MakeLabel(Lang.T("UEFI FIRMWARE BOOT-ZIEL (EINMALIGER BOOTNEXT-EINTRAG)", "UEFI FIRMWARE BOOT TARGET (ONE-TIME BOOTNEXT ENTRY)"), 14, 11, 8f, FontStyle.Bold, Accent));
 
             _lblStatusBadge = new Label
             {
@@ -589,15 +596,15 @@ namespace CrmmPxeBoot
             Controls.Add(bootCard);
 
             // --- Bottom Action Buttons ---
-            _btnBiosFallback = MakeFlatButton("⚙️ Ins UEFI / BIOS-Menü starten", 16, 380, 225, 46, BgSurface, WarnText);
+            _btnBiosFallback = MakeFlatButton(Lang.T("⚙️ Ins UEFI / BIOS-Menü starten", "⚙️ Start into UEFI / BIOS menu"), 16, 380, 225, 46, BgSurface, WarnText);
             _btnBiosFallback.Click += OnBiosFallbackClick;
             Controls.Add(_btnBiosFallback);
 
-            var btnRefresh = MakeFlatButton("🔄 Neu prüfen", 250, 380, 108, 46, BgSurface, TextMain);
+            var btnRefresh = MakeFlatButton(Lang.T("🔄 Neu prüfen", "🔄 Check again"), 250, 380, 108, 46, BgSurface, TextMain);
             btnRefresh.Click += (s, e) => RefreshFirmwareList();
             Controls.Add(btnRefresh);
 
-            _btnPxeReboot = MakeFlatButton("⚡ Jetzt per PXE neu starten", 368, 380, 256, 46, Color.FromArgb(22, 163, 74), Color.White);
+            _btnPxeReboot = MakeFlatButton(Lang.T("⚡ Jetzt per PXE neu starten", "⚡ Restart over PXE now"), 368, 380, 256, 46, Color.FromArgb(22, 163, 74), Color.White);
             _btnPxeReboot.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
             _btnPxeReboot.Click += OnPxeRebootClick;
             Controls.Add(_btnPxeReboot);
@@ -614,7 +621,7 @@ namespace CrmmPxeBoot
 
             if (!string.IsNullOrEmpty(err))
             {
-                _lblStatusBadge.Text = "⚠️ Kein UEFI / Fehler";
+                _lblStatusBadge.Text = Lang.T("⚠️ Kein UEFI / Fehler", "⚠️ No UEFI / error");
                 _lblStatusBadge.BackColor = WarnBg;
                 _lblStatusBadge.ForeColor = WarnText;
                 _lblExplain.Text = err;
@@ -632,29 +639,29 @@ namespace CrmmPxeBoot
             if (bestIpv4 != null)
             {
                 _cboBootEntries.SelectedItem = bestIpv4;
-                _lblStatusBadge.Text = "✓ UEFI PXE IPv4 bereit";
+                _lblStatusBadge.Text = Lang.T("✓ UEFI PXE IPv4 bereit", "✓ UEFI PXE IPv4 ready");
                 _lblStatusBadge.BackColor = SuccessBg;
                 _lblStatusBadge.ForeColor = SuccessText;
-                _lblExplain.Text = "Bereit! Mit Klick auf [⚡ Jetzt per PXE neu starten] bootet das Gerät ohne F12 direkt ins WindowsStager-WinPE und erscheint im WindowsStager als '⏳ In WinPE bereit'.";
+                _lblExplain.Text = Lang.T("Bereit! Mit Klick auf [⚡ Jetzt per PXE neu starten] bootet das Gerät ohne F12 direkt ins WindowsStager-WinPE und erscheint im WindowsStager als '⏳ In WinPE bereit'.", "Ready! Click [⚡ Restart over PXE now] and the device boots directly into the WindowsStager WinPE without F12. It appears in WindowsStager as '⏳ Ready in WinPE'.");
                 _lblExplain.ForeColor = TextMuted;
                 _btnPxeReboot.Enabled = true;
             }
             else if (_entries.Count > 0)
             {
                 _cboBootEntries.SelectedIndex = 0;
-                _lblStatusBadge.Text = "⚠️ Kein IPv4-PXE im NVRAM";
+                _lblStatusBadge.Text = Lang.T("⚠️ Kein IPv4-PXE im NVRAM", "⚠️ No IPv4 PXE in the NVRAM");
                 _lblStatusBadge.BackColor = WarnBg;
                 _lblStatusBadge.ForeColor = WarnText;
-                _lblExplain.Text = "Es wurde kein eindeutiger PXE-IPv4-Eintrag im UEFI-NVRAM gefunden (evtl. PXE Network Stack im BIOS deaktiviert oder USB-LAN-Dongle erst unter Windows angesteckt). Nutze links [⚙️ Ins UEFI / BIOS-Menü starten] oder wähle manuell einen Eintrag.";
+                _lblExplain.Text = Lang.T("Es wurde kein eindeutiger PXE-IPv4-Eintrag im UEFI-NVRAM gefunden (evtl. PXE Network Stack im BIOS deaktiviert oder USB-LAN-Dongle erst unter Windows angesteckt). Nutze links [⚙️ Ins UEFI / BIOS-Menü starten] oder wähle manuell einen Eintrag.", "No clear PXE IPv4 entry was found in the UEFI NVRAM (the PXE network stack may be off in the BIOS, or the USB LAN adapter was only plugged in under Windows). Use [⚙️ Start into UEFI / BIOS menu] on the left or choose an entry yourself.");
                 _lblExplain.ForeColor = WarnText;
                 _btnPxeReboot.Enabled = true;
             }
             else
             {
-                _lblStatusBadge.Text = "⚠️ Keine Boot-Einträge";
+                _lblStatusBadge.Text = Lang.T("⚠️ Keine Boot-Einträge", "⚠️ No boot entries");
                 _lblStatusBadge.BackColor = WarnBg;
                 _lblStatusBadge.ForeColor = WarnText;
-                _lblExplain.Text = "Keine UEFI-Boot-Einträge im NVRAM gefunden. Klicke auf [⚙️ Ins UEFI / BIOS-Menü starten], um UEFI Network Stack / PXE im BIOS zu aktivieren.";
+                _lblExplain.Text = Lang.T("Keine UEFI-Boot-Einträge im NVRAM gefunden. Klicke auf [⚙️ Ins UEFI / BIOS-Menü starten], um UEFI Network Stack / PXE im BIOS zu aktivieren.", "No UEFI boot entries found in the NVRAM. Click [⚙️ Start into UEFI / BIOS menu] to enable the UEFI network stack / PXE in the BIOS.");
                 _lblExplain.ForeColor = WarnText;
                 _btnPxeReboot.Enabled = false;
             }
@@ -667,17 +674,17 @@ namespace CrmmPxeBoot
 
             string warnExtra = selected.IsIpv4Pxe
                 ? ""
-                : "\n\n⚠️ HINWEIS: Der gewählte Eintrag wurde nicht eindeutig als IPv4-PXE erkannt!\n";
+                : Lang.T("\n\n⚠️ HINWEIS: Der gewählte Eintrag wurde nicht eindeutig als IPv4-PXE erkannt!\n", "\n\n⚠️ NOTE: the selected entry was not clearly recognised as IPv4 PXE!\n");
 
             var confirm = MessageBox.Show(
-                "Gerät jetzt sofort neu starten und einmalig per UEFI-PXE booten?\n\n" +
-                "• Aktueller Hostname:  " + Environment.MachineName + "\n" +
-                "• LAN-MAC-Adresse:     " + (_nic != null ? _nic.MacFormatted : "--") + "\n" +
-                "• Gewähltes Boot-Ziel: " + selected.Description + "\n" +
+                Lang.T("Gerät jetzt sofort neu starten und einmalig per UEFI-PXE booten?\n\n", "Restart the device now and boot over UEFI PXE once?\n\n") +
+                Lang.T("• Aktueller Hostname:  ", "• Current host name:   ") + Environment.MachineName + "\n" +
+                Lang.T("• LAN-MAC-Adresse:     ", "• LAN MAC address:     ") + (_nic != null ? _nic.MacFormatted : "--") + "\n" +
+                Lang.T("• Gewähltes Boot-Ziel: ", "• Selected boot target: ") + selected.Description + "\n" +
                 "• UEFI-GUID:           " + selected.Guid +
                 warnExtra + "\n\n" +
-                "Alle offenen Programme werden geschlossen. Die Festplatte wird erst gelöscht, wenn du das Gerät danach aktiv im WindowsStager freigibst.",
-                "PXE-Boot bestätigen",
+                Lang.T("Alle offenen Programme werden geschlossen. Die Festplatte wird erst gelöscht, wenn du das Gerät danach aktiv im WindowsStager freigibst.", "All open programs are closed. The disk is only erased after you approve the device in WindowsStager."),
+                Lang.T("PXE-Boot bestätigen", "Confirm PXE boot"),
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question);
 
@@ -686,7 +693,7 @@ namespace CrmmPxeBoot
             string err;
             if (!FirmwareHelper.SetBootNextAndReboot(selected.Guid, out err))
             {
-                MessageBox.Show(err, "PXE-Boot Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(err, Lang.T("PXE-Boot Fehler", "PXE boot error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
             Close();
@@ -695,9 +702,9 @@ namespace CrmmPxeBoot
         private void OnBiosFallbackClick(object sender, EventArgs e)
         {
             var confirm = MessageBox.Show(
-                "Gerät jetzt sofort direkt ins UEFI / BIOS-Menü neu starten?\n\n" +
-                "(Praktisch, um 'UEFI Network Stack / PXE' zu aktivieren oder einen USB-C-Netzwerkadapter im Boot-Menü auszuwählen – ganz ohne F2/F12-Tastendruck.)",
-                "Neustart ins UEFI / BIOS",
+                Lang.T("Gerät jetzt sofort direkt ins UEFI / BIOS-Menü neu starten?\n\n", "Restart the device directly into the UEFI / BIOS menu now?\n\n") +
+                Lang.T("(Praktisch, um 'UEFI Network Stack / PXE' zu aktivieren oder einen USB-C-Netzwerkadapter im Boot-Menü auszuwählen – ganz ohne F2/F12-Tastendruck.)", "(Useful to enable 'UEFI Network Stack / PXE' or to choose a USB-C network adapter in the boot menu – without pressing F2/F12.)"),
+                Lang.T("Neustart ins UEFI / BIOS", "Restart into UEFI / BIOS"),
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question);
 
@@ -706,7 +713,7 @@ namespace CrmmPxeBoot
             string err;
             if (!FirmwareHelper.RebootToUefiSetup(out err))
             {
-                MessageBox.Show(err, "UEFI-Neustart Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(err, Lang.T("UEFI-Neustart Fehler", "UEFI restart error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
             Close();
@@ -776,16 +783,16 @@ namespace CrmmPxeBoot
 
                 Console.WriteLine("=== CrmmPxeBoot CLI ===");
                 Console.WriteLine("Hostname : " + Environment.MachineName);
-                Console.WriteLine("LAN-MAC  : " + (nic != null ? nic.MacFormatted + " (" + nic.Ipv4 + " - " + nic.Name + ")" : "keine"));
-                Console.WriteLine("RMM-Key  : " + (!string.IsNullOrEmpty(FirmwareHelper.ReadExistingRmmHostSecret()) ? "vorhanden" : "nicht vorhanden"));
+                Console.WriteLine("LAN-MAC  : " + (nic != null ? nic.MacFormatted + " (" + nic.Ipv4 + " - " + nic.Name + ")" : Lang.T("keine", "none")));
+                Console.WriteLine("RMM-Key  : " + (!string.IsNullOrEmpty(FirmwareHelper.ReadExistingRmmHostSecret()) ? Lang.T("vorhanden", "present") : Lang.T("nicht vorhanden", "not present")));
 
                 if (!string.IsNullOrEmpty(err))
                 {
-                    Console.Error.WriteLine("FEHLER   : " + err);
+                    Console.Error.WriteLine(Lang.T("FEHLER   : ", "ERROR    : ") + err);
                     return 2;
                 }
 
-                Console.WriteLine("Gefundene UEFI-Eintraege (" + entries.Count + "):");
+                Console.WriteLine(Lang.T("Gefundene UEFI-Eintraege (", "UEFI entries found (") + entries.Count + "):");
                 foreach (var e in entries)
                 {
                     Console.WriteLine("  [" + e.Score + "] " + e.ToString());
@@ -794,23 +801,23 @@ namespace CrmmPxeBoot
                 var best = entries.FirstOrDefault(x => x.IsIpv4Pxe);
                 if (dryRun)
                 {
-                    Console.WriteLine("Dry-Run Wahl: " + (best != null ? best.ToString() : "KEIN IPv4-PXE GEFUNDEN"));
+                    Console.WriteLine(Lang.T("Dry-Run Wahl: ", "Dry run choice: ") + (best != null ? best.ToString() : Lang.T("KEIN IPv4-PXE GEFUNDEN", "NO IPv4 PXE FOUND")));
                     return 0;
                 }
 
                 if (best == null)
                 {
-                    Console.Error.WriteLine("ABBRUCH: Kein eindeutiger UEFI-PXE-IPv4-Eintrag gefunden.");
+                    Console.Error.WriteLine(Lang.T("ABBRUCH: Kein eindeutiger UEFI-PXE-IPv4-Eintrag gefunden.", "ABORTED: no clear UEFI PXE IPv4 entry found."));
                     return 3;
                 }
 
                 string bootErr;
                 if (!FirmwareHelper.SetBootNextAndReboot(best.Guid, out bootErr))
                 {
-                    Console.Error.WriteLine("FEHLER: " + bootErr);
+                    Console.Error.WriteLine(Lang.T("FEHLER: ", "ERROR: ") + bootErr);
                     return 4;
                 }
-                Console.WriteLine("ERFOLG: BootNext auf " + best.Guid + " gesetzt – Neustart laeuft...");
+                Console.WriteLine(Lang.T("ERFOLG: BootNext auf ", "SUCCESS: BootNext set to ") + best.Guid + Lang.T(" gesetzt – Neustart laeuft...", " – restarting..."));
                 return 0;
             }
 

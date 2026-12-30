@@ -43,6 +43,7 @@ from app.db import (
     update_settings,
     validate_setting_value,
 )
+from app.i18n import LogLanguage, checkin, web_messages
 from app.pxe_builder import (
     build_secureboot_pxe_from_iso,
     get_system_health,
@@ -62,6 +63,8 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
+for _handler in logging.getLogger().handlers:
+    _handler.addFilter(LogLanguage())
 logger = logging.getLogger("windowsstager.main")
 
 STAGE_TOKEN_TTL_SEC = 180          # 3 Min. fuer WinPE -> unattend.xml Abruf
@@ -422,6 +425,12 @@ def healthz():
     with get_conn() as conn:
         conn.execute("SELECT 1").fetchone()
     return {"status": "ok"}
+
+
+@app.get("/static-messages.js", include_in_schema=False)
+def messages_js():
+    """English texts of the server messages for static/i18n.js."""
+    return Response("window.STAGER_MESSAGES = " + json.dumps(web_messages()) + ";", media_type="text/javascript")
 
 
 @app.get("/pxe", include_in_schema=False)
@@ -1272,6 +1281,10 @@ def boot_checkin_cmd(
     mac: str = Query(...),
     has_os: Optional[str] = Query(default=None),
 ):
+    return checkin(_boot_checkin(request, mac, has_os))
+
+
+def _boot_checkin(request: Request, mac: str, has_os: Optional[str]) -> str:
     try:
         norm_mac = normalize_mac(mac)
     except ValueError:

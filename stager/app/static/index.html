@@ -6,6 +6,8 @@
     <link rel="icon" href="/static/favicon.ico">
     <title>C'RMM WindowsStager | Secure-Boot PXE</title>
     <link rel="stylesheet" href="/static/styles.css">
+    <script src="/static-messages.js"></script>
+    <script src="/static/i18n.js"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -21,6 +23,7 @@
             <span id="pill-choco" class="pill info">📦 Katalog: -- Pakete</span>
             <button class="btn btn-sm" onclick="syncChocoCatalog()">🔄 Choco-Sync</button>
             <a href="/download/CrmmPxeBoot.exe" download="CrmmPxeBoot.exe" class="btn btn-sm" title="1-Klick Windows UEFI-PXE-Starter (Kurzlink ohne Login auf Ziel-PC: /pxe)">⚡ PXE-Tool (.exe)</a>
+            <button id="btn-lang" class="btn btn-sm" title="Deutsch / English" onclick="toggleLang()">🌐</button>
             <a id="btn-open-rmm" href="#" target="_blank" rel="noopener" class="btn btn-sm btn-primary">↗ RMM Dashboard</a>
         </div>
     </header>

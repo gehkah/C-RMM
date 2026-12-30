@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>__APP_NAME__</title>
 <script>/*__APP_EN__*/</script>
+<script src="/rmm-lang-en.js" async></script>
 <style>
 :root {
     --bg: __BG_HEX__;
@@ -2599,7 +2600,7 @@ function startEmbeddedRemote(host, rdId) {
     if (window.RmmBridge && RmmBridge.openEmbeddedRustDesk) {
         RmmBridge.openEmbeddedRustDesk(host, rdId || "");
     } else {
-        window.open("/jobs.aspx?rdconnect=1&host=" + encodeURIComponent(host) + "&id=" + encodeURIComponent(rdId || ""), "_blank");
+        window.open("/jobs.aspx?rdconnect=1&host=" + encodeURIComponent(host) + "&id=" + encodeURIComponent(rdId || "") + "&lang=" + document.documentElement.lang, "_blank");
     }
 }
 

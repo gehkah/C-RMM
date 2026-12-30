@@ -258,7 +258,7 @@ def cmd_diff(args):
 
     req = urllib.request.Request(
         f"{srv}/api/v1/projects/{proj}/latest-manifest",
-        headers={"Authorization": f"Bearer {token}"},
+        headers={"Authorization": f"Bearer {token}", "X-RV-Lang": tr("de", "en")},
     )
     with urllib.request.urlopen(req, context=make_ssl_context(args.insecure)) as resp:
         data = json.loads(resp.read().decode("utf-8"))
@@ -327,6 +327,7 @@ def cmd_push(args):
         method="POST",
         headers={
             "Authorization": f"Bearer {token}",
+            "X-RV-Lang": tr("de", "en"),
             "Content-Type": content_type,
         },
     )
@@ -354,7 +355,7 @@ def cmd_create(args):
         f"{srv}/api/v1/client/projects",
         data=json.dumps({"name": args.name, "slug": args.project, "project_type": args.type}).encode("utf-8"),
         method="POST",
-        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        headers={"Authorization": f"Bearer {token}", "X-RV-Lang": tr("de", "en"), "Content-Type": "application/json"},
     )
     try:
         with urllib.request.urlopen(req, context=make_ssl_context(args.insecure)) as resp:

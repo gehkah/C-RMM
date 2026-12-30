@@ -4,6 +4,7 @@ WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
+COPY pkg/lang/messages_en.json /src/pkg/lang/
 # Path below which the reverse proxy serves the app
 ARG RV_BASE_PATH=/rv/
 RUN RV_BASE_PATH="$RV_BASE_PATH" npm run build

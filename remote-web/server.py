@@ -6,6 +6,7 @@ Login and second factor are checked by the reverse proxy, which passes the name 
 """
 import asyncio
 import base64
+import contextvars
 import hashlib
 import hmac
 import json
@@ -61,6 +62,27 @@ session_lock = asyncio.Lock()
 used_tickets: dict[str, int] = {}
 
 
+german = contextvars.ContextVar("german", default=False)
+
+
+def tr(de: str, en: str) -> str:
+    return de if german.get() else en
+
+
+def wants_german(request: web.Request) -> bool:
+    """Language of the dashboard (passed along when connecting, then kept in a cookie), otherwise that of the browser."""
+    chosen = request.query.get("lang") or request.cookies.get("lang")
+    if chosen in ("de", "en"):
+        return chosen == "de"
+    return request.headers.get("Accept-Language", "").strip().lower().startswith("de")
+
+
+def localized(name: str) -> str:
+    """Page from the static folder. Texts with two languages are written as [[Deutsch|English]]."""
+    body = (STATIC / name).read_text(encoding="utf-8")
+    return re.sub(r"\[\[([^|\]]*)\|([^\]]*)\]\]", lambda m: tr(m[1], m[2]), body)
+
+
 class TicketError(Exception):
     pass
 
@@ -73,21 +95,21 @@ def open_ticket(ticket: str, user: str) -> dict:
     except ValueError:
         raw = b""
     if prefix != "v2.rmm" or len(raw) < 50:
-        raise TicketError("Das Verbindungs-Ticket ist ungültig.")
+        raise TicketError(tr("Das Verbindungs-Ticket ist ungültig.", "The connection ticket is invalid."))
     nonce, cipher, tag = raw[:16], raw[16:-32], raw[-32:]
     enc_key = hashlib.sha256(f"RMT_BRIDGE_ENC_V2|rmm|{KEY}".encode()).digest()
     mac_key = hashlib.sha256(f"RMT_BRIDGE_MAC_V2|rmm|{KEY}".encode()).digest()
     if not hmac.compare_digest(tag, hmac.digest(mac_key, b"v2|rmm|" + nonce + cipher, "sha256")):
-        raise TicketError("Das Verbindungs-Ticket ist ungültig.")
+        raise TicketError(tr("Das Verbindungs-Ticket ist ungültig.", "The connection ticket is invalid."))
     stream = b"".join(hmac.digest(enc_key, nonce + struct.pack(">I", i), "sha256") for i in range(len(cipher) // 32 + 1))
     data = json.loads(bytes(a ^ b for a, b in zip(cipher, stream)))
     now = int(time.time())
     for old in [n for n, expires in used_tickets.items() if expires < now]:
         del used_tickets[old]
     if data["usr"] != user:
-        raise TicketError("Das Verbindungs-Ticket gehört zu einer anderen Anmeldung.")
+        raise TicketError(tr("Das Verbindungs-Ticket gehört zu einer anderen Anmeldung.", "The connection ticket belongs to a different login."))
     if data["exp"] < now or nonce.hex() in used_tickets:
-        raise TicketError("Das Verbindungs-Ticket ist abgelaufen oder wurde schon benutzt.")
+        raise TicketError(tr("Das Verbindungs-Ticket ist abgelaufen oder wurde schon benutzt.", "The connection ticket has expired or was already used."))
     used_tickets[nonce.hex()] = data["exp"]
     return data
 
@@ -171,12 +193,12 @@ async def get_session(user: str) -> Session:
         busy = {s.account.pw_name for s in sessions.values()}
         index, account = next(((i, u) for i, u in enumerate(USERS) if u.pw_name not in busy), (0, None))
         if account is None:
-            raise web.HTTPServiceUnavailable(text="Alle Fernwartungs-Sitzungen sind belegt.")
+            raise web.HTTPServiceUnavailable(text=tr("Alle Fernwartungs-Sitzungen sind belegt.", "All remote control sessions are in use."))
         session = Session(account=account, display=10 + index, home=SESSIONS_DIR / account.pw_name)
         setup = await run_as(session, "sh", "-c", SETUP, "setup", RD_HOST, RD_KEY,
                              f"api-server = 'https://{RD_HOST}'\nallow-websocket = 'Y'" if RD_WEBSOCKET else "")
         if await setup.wait() != 0:
-            raise web.HTTPInternalServerError(text="Die Sitzung konnte nicht angelegt werden.")
+            raise web.HTTPInternalServerError(text=tr("Die Sitzung konnte nicht angelegt werden.", "The session could not be created."))
         # RustDesk writes connection details to its output, so it does not go to the container log
         quiet = None if os.environ.get("REMOTE_DEBUG") == "1" else asyncio.subprocess.DEVNULL
         session.process = await run_as(session, "dbus-run-session", "--", "/app/session.sh", str(session.display),
@@ -201,16 +223,16 @@ async def connect(session: Session, host_id: str, password: str) -> None:
     if password:
         link += "?password=" + urllib.parse.quote(password, safe="")
     if not await wait_for(session.home / "bus", 20):
-        raise web.HTTPGatewayTimeout(text="Die Sitzung ist nicht gestartet.")
+        raise web.HTTPGatewayTimeout(text=tr("Die Sitzung ist nicht gestartet.", "The session has not started."))
     helper = await run_as(session, "python3", "/app/connect.py", stdin=asyncio.subprocess.PIPE,
                           bus=(session.home / "bus").read_text())
     await helper.communicate(link.encode())
     if helper.returncode != 0:
-        raise web.HTTPGatewayTimeout(text="Der RustDesk-Client antwortet nicht.")
+        raise web.HTTPGatewayTimeout(text=tr("Der RustDesk-Client antwortet nicht.", "The RustDesk client does not respond."))
 
 
 def page(title: str, text: str, status: int) -> web.Response:
-    body = (STATIC / "message.html").read_text(encoding="utf-8")
+    body = localized("message.html")
     for key, value in (("TITLE", title), ("TEXT", text), ("DASHBOARD", DASHBOARD)):
         body = body.replace(f"__{key}__", escape(value))
     return web.Response(text=body, status=status, content_type="text/html")
@@ -224,6 +246,7 @@ async def guard(request: web.Request, handler):
     if request.remote != PROXY_IP or not re.fullmatch(r"[A-Za-z0-9._@\-]{1,64}", user):
         return web.Response(status=403, text="Forbidden")
     request["user"] = user.lower()
+    german.set(wants_german(request))
     # Only pages of this service may open the screen connection or end a session
     if (request.path == "/ws" or request.method != "GET") and request.headers.get("Origin") != ORIGIN:
         return web.Response(status=403, text="Forbidden")
@@ -232,7 +255,7 @@ async def guard(request: web.Request, handler):
     except web.HTTPException as error:
         if error.status < 400 or request.path.startswith("/novnc/"):
             raise
-        response = page("Fernwartung nicht möglich", error.text, error.status)
+        response = page(tr("Fernwartung nicht möglich", "Remote control not possible"), error.text, error.status)
     if not response.prepared:
         response.headers.update({
             "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
@@ -244,7 +267,7 @@ async def guard(request: web.Request, handler):
 
 async def index(request: web.Request) -> web.Response:
     await get_session(request["user"])
-    body = (STATIC / "index.html").read_text(encoding="utf-8")
+    body = localized("index.html")
     return web.Response(text=body.replace("__BRAND__", escape(BRAND)).replace("__DASHBOARD__", escape(DASHBOARD)),
                         content_type="text/html")
 
@@ -253,20 +276,25 @@ async def api_connect(request: web.Request) -> web.Response:
     try:
         data = open_ticket(request.query.get("ticket", ""), request["user"])
     except TicketError as error:
-        return page("Verbindung abgelehnt", f"{error} Bitte im Dashboard erneut auf RustDesk klicken.", 403)
+        return page(tr("Verbindung abgelehnt", "Connection rejected"),
+                    f"{error} " + tr("Bitte im Dashboard erneut auf RustDesk klicken.", "Please click RustDesk in the dashboard again."), 403)
     host_id = str(data.get("id", ""))
     if not re.fullmatch(r"[0-9]{6,15}", host_id):
-        return page("Keine RustDesk-ID", "Dieses Gerät hat noch keine RustDesk-ID gemeldet. Ist RustDesk dort installiert?", 404)
+        return page(tr("Keine RustDesk-ID", "No RustDesk ID"),
+                    tr("Dieses Gerät hat noch keine RustDesk-ID gemeldet. Ist RustDesk dort installiert?",
+                       "This device has not reported a RustDesk ID yet. Is RustDesk installed there?"), 404)
     session = await get_session(request["user"])
     session.last_seen = time.monotonic()
     await connect(session, host_id, str(data.get("p", "")))
-    raise web.HTTPSeeOther("/?" + urllib.parse.urlencode({"host": str(data.get("h", ""))}))
+    redirect = web.HTTPSeeOther("/?" + urllib.parse.urlencode({"host": str(data.get("h", ""))}))
+    redirect.set_cookie("lang", tr("de", "en"), secure=True, httponly=True, samesite="Lax")
+    raise redirect
 
 
 async def screen(request: web.Request) -> web.WebSocketResponse:
     session = await get_session(request["user"])
     if not await wait_for(session.home / "vnc", 20):
-        raise web.HTTPGatewayTimeout(text="Die Sitzung ist nicht gestartet.")
+        raise web.HTTPGatewayTimeout(text=tr("Die Sitzung ist nicht gestartet.", "The session has not started."))
     socket = web.WebSocketResponse(protocols=("binary",), max_msg_size=8 * 1024 * 1024, heartbeat=25, compress=False)
     await socket.prepare(request)
     reader, writer = await asyncio.open_unix_connection(str(session.home / "vnc"))

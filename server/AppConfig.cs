@@ -29,6 +29,10 @@ public static class AppConfig {
         get { return new string[] { AuthInternalUrl + "/api/authz/auth-request" }; }
     }
 
+    /// <summary>MAIL_LANG=de sends German mails, everything else English ones.</summary>
+    public static bool GermanMails { get; private set; }
+    public static string Mail(string de, string en) { return GermanMails ? de : en; }
+
     private static string Env(string name, string fallback = "") {
         string v = (Environment.GetEnvironmentVariable(name) ?? "").Trim();
         return v.Length == 0 ? fallback : v;
@@ -64,6 +68,7 @@ public static class AppConfig {
         TrustedProxyIps = Env("RMM_TRUSTED_PROXY_IPS");
         int port, days;
         JobWaitDays = int.TryParse(Env("JOB_WAIT_DAYS", "14"), out days) ? Math.Min(60, Math.Max(1, days)) : 14;
+        GermanMails = Env("RMM_MAIL_LANG", "en").StartsWith("de", StringComparison.OrdinalIgnoreCase);
         SmtpHost = Env("RMM_SMTP_HOST", "smtp.example.com");
         SmtpPort = int.TryParse(Env("RMM_SMTP_PORT", "587"), out port) ? port : 587;
         SmtpFrom = Env("RMM_SMTP_FROM", "rmm@example.com");

@@ -261,7 +261,7 @@ The app is in German on phones set to German, otherwise in English; the choice c
 
 - People sign in through Authelia. New accounts get the role in `RV_DEFAULT_ROLE` in `.env` (default `admin`; `viewer`, `editor` and `releaser` are possible).
 - Target systems need their own agent, the interface shows the command.
-- Notification mails are written in English. For German mails set `RV_MAIL_LANG=de` in `.env` and run `docker compose up -d`.
+- Mails of C'RMM and C'RMM Vault are written in English. For German mails set `MAIL_LANG=de` in `.env` and run `docker compose up -d`.
 - Never change `RV_SECRET_KEY`, stored credentials would be lost.
 - With the bundled NPMplus nothing else is needed: the command excludes only the upload address from its web application firewall (`data/npmplus/custom_nginx/server_proxy.conf`).
 - Your own proxy (`EDGE=external`) must pass WebSockets and allow uploads up to 1 GB.

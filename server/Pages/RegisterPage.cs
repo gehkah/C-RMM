@@ -3172,28 +3172,28 @@ ON CONFLICT(SettingKey) DO UPDATE SET SettingValue = @v, UpdatedAt = @now, Updat
         string cleanPwd = (plainPwd ?? "").Trim();
         string rdUri = "rustdesk://connection/new/" + Uri.EscapeDataString(cleanId) + "?password=" + Uri.EscapeDataString(cleanPwd);
 
-        subject = "[" + TenantBrandName + "] Neue RustDesk-Zugangsdaten für " + cleanHost + (cleanLoc != "-" ? (" (" + cleanLoc + ")") : "");
+        subject = "[" + TenantBrandName + "] " + AppConfig.Mail("Neue RustDesk-Zugangsdaten für ", "New RustDesk credentials for ") + cleanHost + (cleanLoc != "-" ? (" (" + cleanLoc + ")") : "");
 
         var pt = new StringBuilder();
-        pt.AppendLine("Guten Tag,");
+        pt.AppendLine(AppConfig.Mail("Guten Tag,", "Hello,"));
         pt.AppendLine();
         if (isManual) {
-            pt.AppendLine("hiermit erhalten Sie die aktuellen RustDesk-Zugangsdaten für Ihr System:");
+            pt.AppendLine(AppConfig.Mail("hiermit erhalten Sie die aktuellen RustDesk-Zugangsdaten für Ihr System:", "here are the current RustDesk credentials for your system:"));
         } else {
-            pt.AppendLine("aus Sicherheitsgründen wurde das RustDesk-Passwort Ihres Systems turnusgemäss erneuert. Bitte verwenden Sie ab sofort die folgenden Zugangsdaten:");
+            pt.AppendLine(AppConfig.Mail("aus Sicherheitsgründen wurde das RustDesk-Passwort Ihres Systems turnusgemäss erneuert. Bitte verwenden Sie ab sofort die folgenden Zugangsdaten:", "for security reasons the RustDesk password of your system was renewed on schedule. Please use the following credentials from now on:"));
         }
         pt.AppendLine();
         pt.AppendLine("  Computer / Hostname : " + cleanHost);
-        pt.AppendLine("  Standort            : " + cleanLoc);
-        pt.AppendLine("  RustDesk-ID         : " + cleanId);
-        pt.AppendLine("  Neues Passwort      : " + cleanPwd);
-        pt.AppendLine("  Stand               : " + updatedAtStr);
+        pt.AppendLine(AppConfig.Mail("  Standort            : ", "  Location            : ") + cleanLoc);
+        pt.AppendLine(AppConfig.Mail("  RustDesk-ID         : ", "  RustDesk ID         : ") + cleanId);
+        pt.AppendLine(AppConfig.Mail("  Neues Passwort      : ", "  New password        : ") + cleanPwd);
+        pt.AppendLine(AppConfig.Mail("  Stand               : ", "  As of               : ") + updatedAtStr);
         pt.AppendLine();
-        pt.AppendLine("Direktlink (falls RustDesk lokal installiert ist):");
+        pt.AppendLine(AppConfig.Mail("Direktlink (falls RustDesk lokal installiert ist):", "Direct link (if RustDesk is installed locally):"));
         pt.AppendLine("  " + rdUri);
         pt.AppendLine();
-        pt.AppendLine("Freundliche Grüsse");
-        pt.AppendLine(TenantBrandName + " IT-Support");
+        pt.AppendLine(AppConfig.Mail("Freundliche Grüsse", "Kind regards"));
+        pt.AppendLine(TenantBrandName + AppConfig.Mail(" IT-Support", " IT support"));
         plainBody = pt.ToString();
 
         string hBrand = HttpUtility.HtmlEncode(TenantBrandName);
@@ -3204,40 +3204,40 @@ ON CONFLICT(SettingKey) DO UPDATE SET SettingValue = @v, UpdatedAt = @now, Updat
         string hDate  = HttpUtility.HtmlEncode(updatedAtStr);
         string hUri   = HttpUtility.HtmlAttributeEncode(rdUri);
         string introHtml = isManual
-            ? "hiermit erhalten Sie die aktuellen <strong>RustDesk-Zugangsdaten</strong> für den Fernzugriff auf Ihr System:"
-            : "aus Sicherheitsgründen wurde das RustDesk-Kennwort für das untenstehende System turnusgemäss aktualisiert. Bitte verwenden Sie ab sofort folgendes neues Passwort:";
+            ? AppConfig.Mail("hiermit erhalten Sie die aktuellen <strong>RustDesk-Zugangsdaten</strong> für den Fernzugriff auf Ihr System:", "here are the current <strong>RustDesk credentials</strong> for remote access to your system:")
+            : AppConfig.Mail("aus Sicherheitsgründen wurde das RustDesk-Kennwort für das untenstehende System turnusgemäss aktualisiert. Bitte verwenden Sie ab sofort folgendes neues Passwort:", "for security reasons the RustDesk password of the system below was renewed on schedule. Please use the following new password from now on:");
 
         htmlBody = @"<!DOCTYPE html>
-<html lang=""de"">
+<html lang=""" + AppConfig.Mail("de", "en") + @""">
 <head><meta charset=""UTF-8""></head>
 <body style=""margin:0;padding:24px 12px;background-color:#f1f5f9;font-family:'Segoe UI',Arial,sans-serif;color:#0f172a;"">
   <table role=""presentation"" cellpadding=""0"" cellspacing=""0"" style=""max-width:560px;width:100%;margin:0 auto;background:#ffffff;border-radius:12px;border:1px solid #e2e8f0;overflow:hidden;"">
     <tr>
       <td style=""background:#0f172a;padding:18px 24px;color:#f8fafc;"">
-        <div style=""font-size:12px;letter-spacing:0.06em;text-transform:uppercase;color:#01a0e2;font-weight:700;"">" + hBrand + @" Fernwartung</div>
-        <div style=""font-size:19px;font-weight:700;margin-top:4px;"">RustDesk-Zugangsdaten: " + hHost + @"</div>
+        <div style=""font-size:12px;letter-spacing:0.06em;text-transform:uppercase;color:#01a0e2;font-weight:700;"">" + hBrand + AppConfig.Mail(" Fernwartung", " remote support") + @"</div>
+        <div style=""font-size:19px;font-weight:700;margin-top:4px;"">" + AppConfig.Mail("RustDesk-Zugangsdaten: ", "RustDesk credentials: ") + hHost + @"</div>
       </td>
     </tr>
     <tr>
       <td style=""padding:22px 24px;font-size:14px;line-height:1.55;color:#334155;"">
-        <p style=""margin:0 0 14px 0;"">Guten Tag,</p>
+        <p style=""margin:0 0 14px 0;"">" + AppConfig.Mail("Guten Tag,", "Hello,") + @"</p>
         <p style=""margin:0 0 18px 0;"">" + introHtml + @"</p>
         <table role=""presentation"" cellpadding=""0"" cellspacing=""0"" style=""width:100%;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px 16px;"">
           <tr><td style=""padding:5px 0;color:#64748b;width:155px;font-size:13px;"">Computer / Host:</td><td style=""padding:5px 0;font-weight:700;color:#0f172a;font-family:Consolas,monospace;font-size:14px;"">" + hHost + @"</td></tr>
-          <tr><td style=""padding:5px 0;color:#64748b;font-size:13px;"">Standort:</td><td style=""padding:5px 0;font-weight:600;color:#0f172a;font-size:14px;"">" + hLoc + @"</td></tr>
-          <tr><td style=""padding:5px 0;color:#64748b;font-size:13px;"">RustDesk-ID:</td><td style=""padding:5px 0;font-weight:700;color:#008cc7;font-family:Consolas,monospace;font-size:16px;letter-spacing:0.5px;"">" + hId + @"</td></tr>
-          <tr><td style=""padding:8px 0 4px 0;color:#64748b;font-size:13px;"">Neues Passwort:</td><td style=""padding:8px 0 4px 0;""><span style=""display:inline-block;background:#0f172a;color:#01a0e2;font-family:Consolas,'Courier New',monospace;font-size:16px;font-weight:700;padding:6px 12px;border-radius:6px;letter-spacing:0.8px;"">" + hPwd + @"</span></td></tr>
-          <tr><td style=""padding:5px 0 0 0;color:#94a3b8;font-size:12px;"">Aktualisiert am:</td><td style=""padding:5px 0 0 0;color:#64748b;font-size:12px;"">" + hDate + @"</td></tr>
+          <tr><td style=""padding:5px 0;color:#64748b;font-size:13px;"">" + AppConfig.Mail("Standort:", "Location:") + @"</td><td style=""padding:5px 0;font-weight:600;color:#0f172a;font-size:14px;"">" + hLoc + @"</td></tr>
+          <tr><td style=""padding:5px 0;color:#64748b;font-size:13px;"">" + AppConfig.Mail("RustDesk-ID:", "RustDesk ID:") + @"</td><td style=""padding:5px 0;font-weight:700;color:#008cc7;font-family:Consolas,monospace;font-size:16px;letter-spacing:0.5px;"">" + hId + @"</td></tr>
+          <tr><td style=""padding:8px 0 4px 0;color:#64748b;font-size:13px;"">" + AppConfig.Mail("Neues Passwort:", "New password:") + @"</td><td style=""padding:8px 0 4px 0;""><span style=""display:inline-block;background:#0f172a;color:#01a0e2;font-family:Consolas,'Courier New',monospace;font-size:16px;font-weight:700;padding:6px 12px;border-radius:6px;letter-spacing:0.8px;"">" + hPwd + @"</span></td></tr>
+          <tr><td style=""padding:5px 0 0 0;color:#94a3b8;font-size:12px;"">" + AppConfig.Mail("Aktualisiert am:", "Updated on:") + @"</td><td style=""padding:5px 0 0 0;color:#64748b;font-size:12px;"">" + hDate + @"</td></tr>
         </table>
         <div style=""margin:20px 0 14px 0;text-align:center;"">
-          <a href=""" + hUri + @""" style=""display:inline-block;background:#008cc7;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:10px 20px;border-radius:8px;"">Direkt in RustDesk verbinden</a>
+          <a href=""" + hUri + @""" style=""display:inline-block;background:#008cc7;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:10px 20px;border-radius:8px;"">" + AppConfig.Mail("Direkt in RustDesk verbinden", "Connect directly in RustDesk") + @"</a>
         </div>
-        <p style=""margin:12px 0 0 0;font-size:12px;color:#64748b;"">Hinweis: Falls der Button in Ihrem E-Mail-Programm nicht direkt öffnet, starten Sie RustDesk, geben Sie die ID <strong>" + hId + @"</strong> ein und fügen Sie beim Verbinden das neue Passwort ein.</p>
+        <p style=""margin:12px 0 0 0;font-size:12px;color:#64748b;"">" + AppConfig.Mail("Hinweis: Falls der Button in Ihrem E-Mail-Programm nicht direkt öffnet, starten Sie RustDesk, geben Sie die ID <strong>", "Note: if the button does not open in your mail program, start RustDesk, enter the ID <strong>") + @"" + hId + @"</strong>" + AppConfig.Mail(" ein und fügen Sie beim Verbinden das neue Passwort ein.", " and paste the new password when connecting.") + @"</p>
       </td>
     </tr>
     <tr>
       <td style=""background:#f8fafc;border-top:1px solid #e2e8f0;padding:12px 24px;font-size:12px;color:#64748b;"">
-        Automatische Sicherheitsbenachrichtigung &bull; " + hBrand + @" IT-Support
+        " + AppConfig.Mail("Automatische Sicherheitsbenachrichtigung", "Automatic security notification") + @" &bull; " + hBrand + AppConfig.Mail(" IT-Support", " IT support") + @"
       </td>
     </tr>
   </table>
@@ -6613,9 +6613,9 @@ ON CONFLICT(PackageId) DO UPDATE SET
                         if (!string.IsNullOrEmpty(formPass)) cfg.Password = formPass;
                         if (!string.IsNullOrEmpty(formTls)) cfg.UseTls = !(formTls == "0" || formTls == "false");
 
-                        string subj = "[" + TenantBrandName + "] RMM SMTP-Testmail erfolgreich (" + lmNow + ")";
-                        string plainTxt = "Guten Tag,\r\n\r\ndies ist eine erfolgreiche Test-E-Mail aus Ihrem " + TenantBrandName + " RMM-Dashboard.\r\nDer automatische Versand von RustDesk-Zugangsdaten über " + cfg.Host + ":" + cfg.Port + " ist einsatzbereit.\r\n\r\nAusgelöst durch: " + lmUser;
-                        string htmlTxt = "<div style='font-family:Segoe UI,Arial,sans-serif;padding:18px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;max-width:520px;'><h3 style='margin:0 0 10px 0;color:#008cc7;'>&#9989; " + HttpUtility.HtmlEncode(TenantBrandName) + " SMTP-Verbindung erfolgreich</h3><p style='margin:0 0 8px 0;color:#334155;font-size:14px;'>Der E-Mail-Versand für automatische und manuelle <strong>RustDesk-Passwortbenachrichtigungen</strong> über <code>" + HttpUtility.HtmlEncode(cfg.Host + ":" + cfg.Port) + "</code> funktioniert einwandfrei.</p><p style='margin:0;color:#64748b;font-size:12px;'>Zeitpunkt: " + HttpUtility.HtmlEncode(lmNow) + " &bull; Techniker: " + HttpUtility.HtmlEncode(lmUser) + "</p></div>";
+                        string subj = "[" + TenantBrandName + "] " + AppConfig.Mail("RMM SMTP-Testmail erfolgreich (", "RMM SMTP test mail successful (") + lmNow + ")";
+                        string plainTxt = AppConfig.Mail("Guten Tag,\r\n\r\ndies ist eine erfolgreiche Test-E-Mail aus Ihrem ", "Hello,\r\n\r\nthis is a successful test mail from your ") + TenantBrandName + AppConfig.Mail(" RMM-Dashboard.\r\nDer automatische Versand von RustDesk-Zugangsdaten über ", " RMM dashboard.\r\nAutomatic sending of RustDesk credentials through ") + cfg.Host + ":" + cfg.Port + AppConfig.Mail(" ist einsatzbereit.\r\n\r\nAusgelöst durch: ", " is ready.\r\n\r\nTriggered by: ") + lmUser;
+                        string htmlTxt = "<div style='font-family:Segoe UI,Arial,sans-serif;padding:18px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;max-width:520px;'><h3 style='margin:0 0 10px 0;color:#008cc7;'>&#9989; " + HttpUtility.HtmlEncode(TenantBrandName) + AppConfig.Mail(" SMTP-Verbindung erfolgreich", " SMTP connection successful") + "</h3><p style='margin:0 0 8px 0;color:#334155;font-size:14px;'>" + AppConfig.Mail("Der E-Mail-Versand für automatische und manuelle <strong>RustDesk-Passwortbenachrichtigungen</strong> über ", "Sending mails for automatic and manual <strong>RustDesk password notifications</strong> through ") + "<code>" + HttpUtility.HtmlEncode(cfg.Host + ":" + cfg.Port) + "</code>" + AppConfig.Mail(" funktioniert einwandfrei.", " works.") + "</p><p style='margin:0;color:#64748b;font-size:12px;'>" + AppConfig.Mail("Zeitpunkt: ", "Time: ") + HttpUtility.HtmlEncode(lmNow) + " &bull; " + AppConfig.Mail("Techniker: ", "Technician: ") + HttpUtility.HtmlEncode(lmUser) + "</p></div>";
 
                         string smtpErr;
                         if (!SendSmtpMail(cfg, toList, subj, plainTxt, htmlTxt, out smtpErr)) {

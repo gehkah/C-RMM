@@ -478,6 +478,11 @@
             p.order.forEach((n, i) => { vals[n] = translate(m[i + 1], depth + 1); });
             return EN[p.key].replace(/\{(\d+)\}/g, (_, i) => vals[+i]);
         }
+        // Messages of the server and the agents, the list comes from the server
+        if (window.rmmMessages) {
+            const now = window.rmmMessages.translate(text);
+            if (now !== text) return now;
+        }
         // Several texts joined with a dot
         if (s.includes(" • ")) {
             const now = s.split(" • ").map(x => translate(x, depth + 1)).join(" • ");

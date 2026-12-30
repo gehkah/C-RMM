@@ -253,14 +253,15 @@ Linux-, Proxmox- und Synology-Geräte haben im Dashboard ein Terminal mit `root`
 
 ### Android-App
 
-`./rmmctl android` baut die App neu, danach geschieht das bei jedem `./rmmctl update` automatisch, falls sich etwas geändert hat. Der Signaturschlüssel liegt im Volume `android_keys` und ist im Backup enthalten. **Geht er verloren, muss die App auf jedem Telefon neu installiert werden.**
+Die App ist auf deutsch eingestellten Telefonen deutsch, sonst englisch; umstellen lässt sie sich in der App unter **Terminal & App**. `./rmmctl android` baut die App neu, danach geschieht das bei jedem `./rmmctl update` automatisch, falls sich etwas geändert hat. Der Signaturschlüssel liegt im Volume `android_keys` und ist im Backup enthalten. **Geht er verloren, muss die App auf jedem Telefon neu installiert werden.**
 
 ### C'RMM Vault
 
-`sudo ./rmmctl releasevault` schaltet das Modul ein, danach ist es unter `https://rmm.example.com/rv/` und im Dashboard über **📦 Vault** erreichbar. Es versioniert eigene Projekte, zeigt Diff und Change-Notiz und bringt einen Stand per **Commit** auf ein Zielsystem. Anleitung: [Handbuch](../releasevault/HANDBUCH.md), auch in der Oberfläche.
+`sudo ./rmmctl releasevault` schaltet das Modul ein, danach ist es unter `https://rmm.example.com/rv/` und im Dashboard über **📦 Vault** erreichbar. Es versioniert eigene Projekte, zeigt Diff und Change-Notiz und bringt einen Stand per **Commit** auf ein Zielsystem. Die Oberfläche startet englisch und lässt sich auf Deutsch umstellen. Anleitung: [Handbuch](../releasevault/HANDBUCH.md), auch in der Oberfläche.
 
 - Die Anmeldung läuft über Authelia. Neue Konten erhalten die Rolle aus `RV_DEFAULT_ROLE` in `.env` (Standard `admin`; möglich sind `viewer`, `editor`, `releaser`).
 - Zielsysteme brauchen einen eigenen Agenten, den Befehl zeigt die Oberfläche unter *Agents & Binaries*.
+- Benachrichtigungen per Mail sind englisch. Für deutsche Mails `RV_MAIL_LANG=de` in `.env` setzen und `docker compose up -d` ausführen.
 - `RV_SECRET_KEY` nie ändern, sonst sind gespeicherte Zugangsdaten verloren.
 - Mit dem mitgelieferten NPMplus ist nichts weiter nötig: Der Befehl nimmt nur die Upload-Adresse von dessen Web-Firewall aus (`data/npmplus/custom_nginx/server_proxy.conf`).
 - Ein eigener Proxy (`EDGE=external`) muss WebSockets durchlassen und Uploads bis 1 GB erlauben.

@@ -369,14 +369,14 @@ public class MainActivity extends Activity {
         autheliaBanner.setVisibility(View.GONE);
 
         autheliaBannerText = new TextView(this);
-        autheliaBannerText.setText("🔐 Authelia 2FA-Login (" + AppConfig.SHORT_NAME + ") – nach Freigabe startet die App automatisch");
+        autheliaBannerText.setText(tr("🔐 Authelia 2FA-Login (" + AppConfig.SHORT_NAME + ") – nach Freigabe startet die App automatisch", "🔐 Authelia 2FA login (" + AppConfig.SHORT_NAME + ") – the app starts automatically afterwards"));
         autheliaBannerText.setTextColor(accent2Col);
         autheliaBannerText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         autheliaBannerText.setTypeface(Typeface.DEFAULT_BOLD);
         LinearLayout.LayoutParams bannerTxtLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         autheliaBanner.addView(autheliaBannerText, bannerTxtLp);
 
-        Button btnRetryAuth = makeToolbarButton("🔄 Prüfen", Color.WHITE, Color.parseColor("#1e293b"), accentCol);
+        Button btnRetryAuth = makeToolbarButton(tr("🔄 Prüfen", "🔄 Check"), Color.WHITE, Color.parseColor("#1e293b"), accentCol);
         btnRetryAuth.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -396,7 +396,7 @@ public class MainActivity extends Activity {
         leftPane.addView(leftVertical, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        backToMobilePill = makeToolbarButton("📱 App-Ansicht", Color.WHITE, Color.parseColor("#E60f172a"), accentCol);
+        backToMobilePill = makeToolbarButton(tr("📱 App-Ansicht", "📱 App view"), Color.WHITE, Color.parseColor("#E60f172a"), accentCol);
         backToMobilePill.setPadding(dp(14), dp(9), dp(14), dp(9));
         backToMobilePill.setVisibility(View.GONE);
         FrameLayout.LayoutParams backLp = new FrameLayout.LayoutParams(
@@ -430,7 +430,7 @@ public class MainActivity extends Activity {
         remoteWebHolder.setBackgroundColor(Color.parseColor("#0b1120"));
 
         remoteLoadingLabel = new TextView(this);
-        remoteLoadingLabel.setText("🔄 Verbinde RustDesk-Sitzung...");
+        remoteLoadingLabel.setText(tr("🔄 Verbinde RustDesk-Sitzung...", "🔄 Connecting RustDesk session..."));
         remoteLoadingLabel.setTextColor(Color.parseColor("#94a3b8"));
         remoteLoadingLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
         remoteLoadingLabel.setGravity(Gravity.CENTER);
@@ -452,7 +452,7 @@ public class MainActivity extends Activity {
         remoteTopBar.setPadding(dp(10), dp(4), dp(8), dp(4));
 
         remoteTitleLabel = new TextView(this);
-        remoteTitleLabel.setText("🖥️ Fernwartung");
+        remoteTitleLabel.setText(tr("🖥️ Fernwartung", "🖥️ Remote control"));
         remoteTitleLabel.setTextColor(Color.WHITE);
         remoteTitleLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.0f);
         remoteTitleLabel.setTypeface(Typeface.DEFAULT_BOLD);
@@ -470,7 +470,7 @@ public class MainActivity extends Activity {
         topActionsRow.setOrientation(LinearLayout.HORIZONTAL);
         topActionsRow.setGravity(Gravity.CENTER_VERTICAL);
 
-        Button btnToggleKeys = makeToolbarButton("⌨️ Tasten", accent2Col, Color.parseColor("#132038"), accentCol);
+        Button btnToggleKeys = makeToolbarButton(tr("⌨️ Tasten", "⌨️ Keys"), accent2Col, Color.parseColor("#132038"), accentCol);
         btnToggleKeys.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -480,7 +480,7 @@ public class MainActivity extends Activity {
         });
         topActionsRow.addView(btnToggleKeys);
 
-        Button btnPasteCmd = makeToolbarButton("📋 Text senden", Color.parseColor("#34d399"), Color.parseColor("#0c2922"), Color.parseColor("#10b981"));
+        Button btnPasteCmd = makeToolbarButton(tr("📋 Text senden", "📋 Send text"), Color.parseColor("#34d399"), Color.parseColor("#0c2922"), Color.parseColor("#10b981"));
         btnPasteCmd.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -489,7 +489,7 @@ public class MainActivity extends Activity {
         });
         topActionsRow.addView(btnPasteCmd);
 
-        btnRemoteOrientToggle = makeToolbarButton("🔄 Quer", Color.WHITE, Color.parseColor("#1e293b"), Color.parseColor("#475569"));
+        btnRemoteOrientToggle = makeToolbarButton(tr("🔄 Quer", "🔄 Landscape"), Color.WHITE, Color.parseColor("#1e293b"), Color.parseColor("#475569"));
         btnRemoteOrientToggle.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -585,7 +585,7 @@ public class MainActivity extends Activity {
         addSpecialKeyButton(keyRow, "Ctrl+C", "CTRLC");
         addSpecialKeyButton(keyRow, "Ctrl+V", "CTRLV");
         addSpecialKeyButton(keyRow, "🔍 Fit Screen", "FIT");
-        addSpecialKeyButton(keyRow, "🔄 Neu verbinden", "RELOAD");
+        addSpecialKeyButton(keyRow, tr("🔄 Neu verbinden", "🔄 Reconnect"), "RELOAD");
 
         keyScroll.addView(keyRow);
         remoteKeysStrip.addView(keyScroll, new LinearLayout.LayoutParams(
@@ -598,7 +598,7 @@ public class MainActivity extends Activity {
         rootFrame.addView(remoteContainer, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        remoteMinimizedPill = makeToolbarButton("🖥️ Aktiv: -", Color.WHITE, Color.parseColor("#F00b1324"), accentCol);
+        remoteMinimizedPill = makeToolbarButton(tr("🖥️ Aktiv: -", "🖥️ Active: -"), Color.WHITE, Color.parseColor("#F00b1324"), accentCol);
         remoteMinimizedPill.setPadding(dp(14), dp(10), dp(14), dp(10));
         remoteMinimizedPill.setVisibility(View.GONE);
         FrameLayout.LayoutParams minPillLp = new FrameLayout.LayoutParams(
@@ -641,7 +641,7 @@ public class MainActivity extends Activity {
         lockOverlay.addView(lockTitle, ltLp);
 
         TextView lockSub = new TextView(this);
-        lockSub.setText("Aktive Authelia-2FA Administrations-Sitzung ist durch Biometrie / Geräte-PIN geschützt.");
+        lockSub.setText(tr("Aktive Authelia-2FA Administrations-Sitzung ist durch Biometrie / Geräte-PIN geschützt.", "The active Authelia 2FA administration session is protected by biometrics / device PIN."));
         lockSub.setTextColor(Color.parseColor("#94a3b8"));
         lockSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
         lockSub.setGravity(Gravity.CENTER);
@@ -651,7 +651,7 @@ public class MainActivity extends Activity {
         lsLp.bottomMargin = dp(24);
         lockOverlay.addView(lockSub, lsLp);
 
-        Button btnUnlock = makeToolbarButton("🔓 Mit Fingerabdruck / Face-Unlock entsperren", Color.WHITE, accentCol, accent2Col);
+        Button btnUnlock = makeToolbarButton(tr("🔓 Mit Fingerabdruck / Face-Unlock entsperren", "🔓 Unlock with fingerprint / face"), Color.WHITE, accentCol, accent2Col);
         btnUnlock.setPadding(dp(20), dp(13), dp(20), dp(13));
         btnUnlock.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
         btnUnlock.setOnClickListener(new View.OnClickListener() {
@@ -662,7 +662,7 @@ public class MainActivity extends Activity {
         });
         lockOverlay.addView(btnUnlock);
 
-        Button btnLogoutSession = makeToolbarButton("🚪 Authelia-Sitzung abmelden", Color.parseColor("#fca5a5"), Color.TRANSPARENT, Color.parseColor("#7f1d1d"));
+        Button btnLogoutSession = makeToolbarButton(tr("🚪 Authelia-Sitzung abmelden", "🚪 Sign out of Authelia"), Color.parseColor("#fca5a5"), Color.TRANSPARENT, Color.parseColor("#7f1d1d"));
         btnLogoutSession.setPadding(dp(16), dp(10), dp(16), dp(10));
         LinearLayout.LayoutParams loLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1015,15 +1015,16 @@ public class MainActivity extends Activity {
                             rmtAuthRetryCount++;
                             awaitingRmtAutheliaLogin = true;
                             rmtAuthFallbackTried = false;
-                            appendRemoteDiagLog("Starte Authelia-2FA-Handoff fuer " + rmtHostLower + " (nach 401 auf /api-connect)");
+                            appendRemoteDiagLog(tr("Starte Authelia-2FA-Handoff fuer " + rmtHostLower + " (nach 401 auf /api-connect)", "Starting Authelia 2FA handoff for " + rmtHostLower + " (after 401 on /api-connect)"));
                             mainHandler.post(new Runnable() {
                                 @Override
                                 public void run() {
                                     if (boundSeq != remoteSessionSeq || remoteWebView == null) return;
                                     remoteTitleLabel.setText("🔐 2FA " + rmtHostLower);
                                     Toast.makeText(MainActivity.this,
-                                            "🔐 Bitte einmalig an Authelia (" + rmtAuthHostLower + ") anmelden – "
-                                                    + activeRemoteHost + " verbindet danach automatisch!",
+                                            tr("🔐 Bitte einmalig an Authelia (" + rmtAuthHostLower + ") anmelden – "
+                                                    + activeRemoteHost + " verbindet danach automatisch!", "🔐 Please sign in to Authelia (" + rmtAuthHostLower + ") once – "
+                                                    + activeRemoteHost + " then connects automatically!"),
                                             Toast.LENGTH_LONG).show();
                                     remoteWebView.loadUrl("https://" + rmtHostLower + "/");
                                 }
@@ -1035,7 +1036,7 @@ public class MainActivity extends Activity {
                             awaitingRmtAutheliaLogin = true;
                             final String directAuthUrl = "https://" + rmtAuthHostLower + "/?rd="
                                     + Uri.encode("https://" + rmtHostLower + "/");
-                            appendRemoteDiagLog("Direkter Authelia-Redirect -> " + rmtAuthHostLower);
+                            appendRemoteDiagLog(tr("Direkter Authelia-Redirect -> " + rmtAuthHostLower, "Direct Authelia redirect -> " + rmtAuthHostLower));
                             mainHandler.post(new Runnable() {
                                 @Override
                                 public void run() {
@@ -1087,13 +1088,13 @@ public class MainActivity extends Activity {
                     }
                     awaitingRmtAutheliaLogin = false;
                     CookieManager.getInstance().flush();
-                    appendRemoteDiagLog("Authelia-2FA fuer " + rmtHostLower + " bestaetigt -> verbinde " + activeRemoteHost);
+                    appendRemoteDiagLog(tr("Authelia-2FA fuer " + rmtHostLower + " bestaetigt -> verbinde " + activeRemoteHost, "Authelia 2FA for " + rmtHostLower + " confirmed -> connecting " + activeRemoteHost));
                     remoteTitleLabel.setText("🟢 " + activeRemoteHost);
                     if (remoteLoadingLabel != null) {
-                        remoteLoadingLabel.setText("🔄 Verbinde " + activeRemoteHost + (activeRemoteId.isEmpty() ? "..." : (" (" + activeRemoteId + ")...")));
+                        remoteLoadingLabel.setText(tr("🔄 Verbinde " + activeRemoteHost, "🔄 Connecting " + activeRemoteHost) + (activeRemoteId.isEmpty() ? "..." : (" (" + activeRemoteId + ")...")));
                         remoteLoadingLabel.setVisibility(View.VISIBLE);
                     }
-                    Toast.makeText(MainActivity.this, "✅ 2FA bestätigt – verbinde " + activeRemoteHost + "...", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, tr("✅ 2FA bestätigt – verbinde " + activeRemoteHost + "...", "✅ 2FA confirmed – connecting " + activeRemoteHost + "..."), Toast.LENGTH_SHORT).show();
                     remoteWebView.loadUrl(buildRdConnectUrl(activeRemoteHost, activeRemoteId));
                 }
             });
@@ -1116,7 +1117,7 @@ public class MainActivity extends Activity {
         final String curUrlSafe = sanitizeUrlForDiag(remoteWebView != null ? remoteWebView.getUrl() : "");
 
         if (remoteWebView == null) {
-            presentRemoteDiagnosticsAlert(buildRemoteDiagnosticsReport(holderW, holderH, wvW, wvH, curUrlSafe, "(kein aktives WebView)"));
+            presentRemoteDiagnosticsAlert(buildRemoteDiagnosticsReport(holderW, holderH, wvW, wvH, curUrlSafe, tr("(kein aktives WebView)", "(no active WebView)")));
             return;
         }
 
@@ -1168,10 +1169,10 @@ public class MainActivity extends Activity {
         sb.append("Native Layout: holder=").append(holderW).append("x").append(holderH)
                 .append("px | webView=").append(wvW).append("x").append(wvH).append("px\n");
         sb.append("--- DOM & Canvas Snapshot ---\n").append(domInfo).append("\n");
-        sb.append("--- Ereignis-Protokoll ---\n");
+        sb.append(tr("--- Ereignis-Protokoll ---\n", "--- Event log ---\n"));
         synchronized (remoteDiagLogs) {
             if (remoteDiagLogs.isEmpty()) {
-                sb.append("(keine Eintraege)\n");
+                sb.append(tr("(keine Eintraege)\n", "(no entries)\n"));
             } else {
                 for (String line : remoteDiagLogs) {
                     sb.append(line).append("\n");
@@ -1183,7 +1184,7 @@ public class MainActivity extends Activity {
 
     private void presentRemoteDiagnosticsAlert(final String reportText) {
         AlertDialog.Builder b = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert);
-        b.setTitle("🩺 Fernwartungs-Diagnose");
+        b.setTitle(tr("🩺 Fernwartungs-Diagnose", "🩺 Remote control diagnostics"));
 
         ScrollView sv = new ScrollView(this);
         TextView tv = new TextView(this);
@@ -1197,7 +1198,7 @@ public class MainActivity extends Activity {
         sv.addView(tv);
         b.setView(sv);
 
-        b.setPositiveButton("🔄 Neu verbinden", new DialogInterface.OnClickListener() {
+        b.setPositiveButton(tr("🔄 Neu verbinden", "🔄 Reconnect"), new DialogInterface.OnClickListener() {
             @Override
             public void onClick(DialogInterface dialog, int which) {
                 if (!activeRemoteHost.isEmpty()) {
@@ -1205,14 +1206,14 @@ public class MainActivity extends Activity {
                 }
             }
         });
-        b.setNeutralButton("📋 Diagnose kopieren", new DialogInterface.OnClickListener() {
+        b.setNeutralButton(tr("📋 Diagnose kopieren", "📋 Copy diagnostics"), new DialogInterface.OnClickListener() {
             @Override
             public void onClick(DialogInterface dialog, int which) {
-                copyToClipboardSecure("RMM Remote Diagnose", reportText, false);
-                Toast.makeText(MainActivity.this, "📋 Diagnosebericht in Zwischenablage kopiert!", Toast.LENGTH_LONG).show();
+                copyToClipboardSecure(tr("RMM Remote Diagnose", "RMM remote diagnostics"), reportText, false);
+                Toast.makeText(MainActivity.this, tr("📋 Diagnosebericht in Zwischenablage kopiert!", "📋 Diagnostics report copied to the clipboard!"), Toast.LENGTH_LONG).show();
             }
         });
-        b.setNegativeButton("Schliessen", null);
+        b.setNegativeButton(tr("Schliessen", "Close"), null);
         b.show();
     }
 
@@ -1235,10 +1236,10 @@ public class MainActivity extends Activity {
 
     private void showSendTextToRemoteDialog() {
         AlertDialog.Builder b = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert);
-        b.setTitle("📋 Text / Befehl an " + (activeRemoteHost.isEmpty() ? "Remote-Host" : activeRemoteHost) + " senden");
+        b.setTitle(tr("📋 Text / Befehl an " + (activeRemoteHost.isEmpty() ? "Remote-Host" : activeRemoteHost) + " senden", "📋 Send text / command to " + (activeRemoteHost.isEmpty() ? "remote host" : activeRemoteHost)));
 
         final EditText input = new EditText(this);
-        input.setHint("Befehl oder Passwort hier einfügen...");
+        input.setHint(tr("Befehl oder Passwort hier einfügen...", "Paste command or password here..."));
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         input.setMinLines(2);
         input.setMaxLines(6);
@@ -1246,7 +1247,7 @@ public class MainActivity extends Activity {
         input.setPadding(p, p, p, p);
         b.setView(input);
 
-        b.setPositiveButton("⌨️ Direkt tippen + Clipboard", new DialogInterface.OnClickListener() {
+        b.setPositiveButton(tr("⌨️ Direkt tippen + Clipboard", "⌨️ Type directly + clipboard"), new DialogInterface.OnClickListener() {
             @Override
             public void onClick(DialogInterface dialog, int which) {
                 String text = input.getText() != null ? input.getText().toString() : "";
@@ -1255,7 +1256,7 @@ public class MainActivity extends Activity {
                 }
             }
         });
-        b.setNeutralButton("📋 Nur Remote-Clipboard", new DialogInterface.OnClickListener() {
+        b.setNeutralButton(tr("📋 Nur Remote-Clipboard", "📋 Remote clipboard only"), new DialogInterface.OnClickListener() {
             @Override
             public void onClick(DialogInterface dialog, int which) {
                 String text = input.getText() != null ? input.getText().toString() : "";
@@ -1264,7 +1265,7 @@ public class MainActivity extends Activity {
                 }
             }
         });
-        b.setNegativeButton("Abbrechen", null);
+        b.setNegativeButton(tr("Abbrechen", "Cancel"), null);
         b.show();
     }
 
@@ -1272,7 +1273,7 @@ public class MainActivity extends Activity {
         if (remoteWebView == null) return;
         // Function of remote-web/static/client.js
         remoteWebView.evaluateJavascript("window.crmmRemote&&window.crmmRemote.text(" + JSONObject.quote(text) + "," + paste + ");", null);
-        Toast.makeText(this, paste ? "Text in Remote-Zwischenablage übertragen & Ctrl+V gesendet" : "In Remote-Zwischenablage gesetzt (im Zielfenster einfügen)", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, tr(paste ? "Text in Remote-Zwischenablage übertragen & Ctrl+V gesendet" : "In Remote-Zwischenablage gesetzt (im Zielfenster einfügen)", paste ? "Text copied to the remote clipboard & Ctrl+V sent" : "Copied to the remote clipboard (paste it in the target window)"), Toast.LENGTH_SHORT).show();
     }
 
     private void toggleForcedLandscape() {
@@ -1280,7 +1281,7 @@ public class MainActivity extends Activity {
         setRequestedOrientation(forcedLandscape
                 ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                 : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
-        btnRemoteOrientToggle.setText(forcedLandscape ? "🔄 Auto" : "🔄 Quer");
+        btnRemoteOrientToggle.setText(forcedLandscape ? "🔄 Auto" : tr("🔄 Quer", "🔄 Landscape"));
     }
 
     private void applyRemotePaneLayout() {
@@ -1302,7 +1303,7 @@ public class MainActivity extends Activity {
             leftPane.setVisibility(View.VISIBLE);
             leftPane.setLayoutParams(new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            remoteMinimizedPill.setText("🖥️ Aktiv: " + activeRemoteHost + " ▲");
+            remoteMinimizedPill.setText(tr("🖥️ Aktiv: " + activeRemoteHost + " ▲", "🖥️ Active: " + activeRemoteHost + " ▲"));
             remoteMinimizedPill.setVisibility(View.VISIBLE);
             return;
         }
@@ -1476,20 +1477,21 @@ public class MainActivity extends Activity {
                     awaitingRmtAutheliaLogin = true;
                     remoteTitleLabel.setText("🔐 2FA " + rmtHostLower);
                     if (remoteLoadingLabel != null) {
-                        remoteLoadingLabel.setText("🔐 Einmalige Authelia-2FA-Anmeldung für " + rmtHostLower + "...");
+                        remoteLoadingLabel.setText(tr("🔐 Einmalige Authelia-2FA-Anmeldung für " + rmtHostLower + "...", "🔐 One-time Authelia 2FA login for " + rmtHostLower + "..."));
                         remoteLoadingLabel.setVisibility(View.VISIBLE);
                     }
-                    appendRemoteDiagLog("Kein authelia_session-Cookie fuer " + rmtHostLower + " -> starte 2FA-Login");
+                    appendRemoteDiagLog(tr("Kein authelia_session-Cookie fuer " + rmtHostLower + " -> starte 2FA-Login", "No authelia_session cookie for " + rmtHostLower + " -> starting 2FA login"));
                     Toast.makeText(MainActivity.this,
-                            "🔐 Bitte einmalig 2FA für " + rmtHostLower + " bestätigen – "
-                                    + activeRemoteHost + " verbindet danach automatisch!",
+                            tr("🔐 Bitte einmalig 2FA für " + rmtHostLower + " bestätigen – "
+                                    + activeRemoteHost + " verbindet danach automatisch!", "🔐 Please confirm 2FA for " + rmtHostLower + " once – "
+                                    + activeRemoteHost + " then connects automatically!"),
                             Toast.LENGTH_LONG).show();
                     initialUrl = "https://" + rmtHostLower + "/";
                 } else {
                     awaitingRmtAutheliaLogin = false;
                     remoteTitleLabel.setText("🟢 " + activeRemoteHost);
                     if (remoteLoadingLabel != null) {
-                        remoteLoadingLabel.setText("🔄 Verbinde " + activeRemoteHost + (activeRemoteId.isEmpty() ? "..." : (" (" + activeRemoteId + ")...")));
+                        remoteLoadingLabel.setText(tr("🔄 Verbinde " + activeRemoteHost, "🔄 Connecting " + activeRemoteHost) + (activeRemoteId.isEmpty() ? "..." : (" (" + activeRemoteId + ")...")));
                         remoteLoadingLabel.setVisibility(View.VISIBLE);
                     }
                     initialUrl = buildRdConnectUrl(activeRemoteHost, activeRemoteId);
@@ -1525,13 +1527,13 @@ public class MainActivity extends Activity {
 
             ArrayList<Bundle> menuItems = new ArrayList<Bundle>();
             menuItems.add(makeCustomTabMenuItem(
-                    "🔑 RustDesk-Passwort kopieren (60s Schutz)",
+                    tr("🔑 RustDesk-Passwort kopieren (60s Schutz)", "🔑 Copy RustDesk password (cleared after 60s)"),
                     RemoteTabActionReceiver.ACTION_COPY_PWD, cleanHost, cleanRdId, 9101));
             menuItems.add(makeCustomTabMenuItem(
-                    "🔄 Verbindung zu " + cleanHost + " neu anstossen",
+                    tr("🔄 Verbindung zu " + cleanHost + " neu anstossen", "🔄 Reconnect to " + cleanHost),
                     RemoteTabActionReceiver.ACTION_RECONNECT, cleanHost, cleanRdId, 9102));
             menuItems.add(makeCustomTabMenuItem(
-                    "↗ In nativer RustDesk-App öffnen",
+                    tr("↗ In nativer RustDesk-App öffnen", "↗ Open in the RustDesk app"),
                     RemoteTabActionReceiver.ACTION_OPEN_NATIVE, cleanHost, cleanRdId, 9103));
             ctIntent.putParcelableArrayListExtra("android.support.customtabs.extra.MENU_ITEMS", menuItems);
 
@@ -1550,7 +1552,7 @@ public class MainActivity extends Activity {
         if (forcedLandscape) {
             forcedLandscape = false;
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
-            btnRemoteOrientToggle.setText("🔄 Quer");
+            btnRemoteOrientToggle.setText(tr("🔄 Quer", "🔄 Landscape"));
         }
         applyRemotePaneLayout();
     }
@@ -1576,7 +1578,7 @@ public class MainActivity extends Activity {
         if (forcedLandscape) {
             forcedLandscape = false;
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
-            btnRemoteOrientToggle.setText("🔄 Quer");
+            btnRemoteOrientToggle.setText(tr("🔄 Quer", "🔄 Landscape"));
         }
         destroyRemoteWebView();
         applyRemotePaneLayout();
@@ -1605,7 +1607,7 @@ public class MainActivity extends Activity {
     private void launchNativeRustDeskWithCreds(final String host, final String fallbackId) {
         final String cleanHost = sanitizeHostName(host);
         if (cleanHost.isEmpty()) return;
-        Toast.makeText(this, "Lade einmalige RustDesk-Zugangsdaten für " + cleanHost + "...", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, tr("Lade einmalige RustDesk-Zugangsdaten für " + cleanHost + "...", "Loading one-time RustDesk credentials for " + cleanHost + "..."), Toast.LENGTH_SHORT).show();
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -1658,12 +1660,12 @@ public class MainActivity extends Activity {
                     @Override
                     public void run() {
                         if (finalId.isEmpty()) {
-                            Toast.makeText(MainActivity.this, "Keine gültige RustDesk-ID für " + cleanHost + " hinterlegt.", Toast.LENGTH_LONG).show();
+                            Toast.makeText(MainActivity.this, tr("Keine gültige RustDesk-ID für " + cleanHost + " hinterlegt.", "No valid RustDesk ID stored for " + cleanHost + "."), Toast.LENGTH_LONG).show();
                             return;
                         }
                         if (!finalPwd.isEmpty()) {
-                            copyToClipboardSecure("RustDesk Passwort", finalPwd, true);
-                            Toast.makeText(MainActivity.this, "🔑 Passwort geschützt kopiert (wird in 60s gelöscht) – öffne RustDesk (" + finalId + ")", Toast.LENGTH_LONG).show();
+                            copyToClipboardSecure(tr("RustDesk Passwort", "RustDesk password"), finalPwd, true);
+                            Toast.makeText(MainActivity.this, tr("🔑 Passwort geschützt kopiert (wird in 60s gelöscht) – öffne RustDesk (" + finalId + ")", "🔑 Password copied (cleared after 60s) – opening RustDesk (" + finalId + ")"), Toast.LENGTH_LONG).show();
                         }
                         try {
                             Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("rustdesk://connection/new/" + finalId));
@@ -1673,7 +1675,7 @@ public class MainActivity extends Activity {
                                 Intent i2 = new Intent(Intent.ACTION_VIEW, Uri.parse("rustdesk://" + finalId));
                                 startActivity(i2);
                             } catch (Exception e2) {
-                                Toast.makeText(MainActivity.this, "RustDesk-App nicht installiert. Bitte aus dem Store oder von rustdesk.com installieren.", Toast.LENGTH_LONG).show();
+                                Toast.makeText(MainActivity.this, tr("RustDesk-App nicht installiert. Bitte aus dem Store oder von rustdesk.com installieren.", "RustDesk app not installed. Please install it from the store or from rustdesk.com."), Toast.LENGTH_LONG).show();
                             }
                         }
                     }
@@ -1781,21 +1783,30 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    private String tr(String de, String en) {
+        return Lang.tr(this, de, en);
+    }
+
+    private String readAsset(String name) throws java.io.IOException {
+        StringBuilder sb = new StringBuilder();
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(getAssets().open(name), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = br.readLine()) != null) sb.append(line).append('\n');
+        }
+        return sb.toString();
+    }
+
     private String readMobileHtmlAsset() {
         if (cachedMobileHtml != null) return cachedMobileHtml;
         try {
-            InputStream is = getAssets().open("mobile_app.html");
-            BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8));
-            StringBuilder sb = new StringBuilder();
-            String line;
-            while ((line = br.readLine()) != null) {
-                sb.append(line).append('\n');
-            }
-            br.close();
-            cachedMobileHtml = sb.toString();
+            boolean german = Lang.german(this);
+            cachedMobileHtml = readAsset("mobile_app.html")
+                    .replace("__APP_LANG__", german ? "de" : "en")
+                    .replace("/*__APP_EN__*/", german ? "" : readAsset("mobile_app_en.js"));
             return cachedMobileHtml;
         } catch (Exception e) {
-            return "<html><body style='background:#0b1120;color:#fff;font-family:sans-serif;padding:24px;'>Fehler beim Laden der App-Oberfläche.</body></html>";
+            return "<html><body style='background:#0b1120;color:#fff;font-family:sans-serif;padding:24px;'>"
+                    + tr("Fehler beim Laden der App-Oberfläche.", "The app page could not be loaded.") + "</body></html>";
         }
     }
 
@@ -1910,12 +1921,12 @@ public class MainActivity extends Activity {
                         }
                     }
                     req.setTitle(fileName);
-                    req.setDescription(isApk ? "RMM Android-App Update wird heruntergeladen..." : "Synology SPK-Paket wird heruntergeladen...");
+                    req.setDescription(tr(isApk ? "RMM Android-App Update wird heruntergeladen..." : "Synology SPK-Paket wird heruntergeladen...", isApk ? "Downloading RMM Android app update..." : "Downloading Synology SPK package..."));
                     req.setMimeType(isApk ? "application/vnd.android.package-archive" : "application/octet-stream");
                     req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
                     req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
                     dm.enqueue(req);
-                    Toast.makeText(this, "\uD83D\uDCE5 Download gestartet (" + fileName + ") \u2014 oben in den Benachrichtigungen antippen!", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, tr("\uD83D\uDCE5 Download gestartet (" + fileName + ") \u2014 oben in den Benachrichtigungen antippen!", "\uD83D\uDCE5 Download started (" + fileName + ") \u2014 tap it in the notifications!"), Toast.LENGTH_LONG).show();
                     return;
                 }
             }
@@ -1936,7 +1947,7 @@ public class MainActivity extends Activity {
             Intent i = new Intent(Intent.ACTION_VIEW, u);
             startActivity(i);
         } catch (Exception e) {
-            Toast.makeText(this, "Kein passendes Programm zum Öffnen gefunden.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, tr("Kein passendes Programm zum Öffnen gefunden.", "No suitable app found to open this."), Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -2005,8 +2016,8 @@ public class MainActivity extends Activity {
 
         try {
             BiometricPrompt.Builder builder = new BiometricPrompt.Builder(this)
-                    .setTitle(AppConfig.APP_NAME + " entsperren")
-                    .setSubtitle("Authelia-2FA Administrationszugang bestätigen");
+                    .setTitle(tr(AppConfig.APP_NAME + " entsperren", "Unlock " + AppConfig.APP_NAME))
+                    .setSubtitle(tr("Authelia-2FA Administrationszugang bestätigen", "Confirm Authelia 2FA administration access"));
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 builder.setAllowedAuthenticators(
@@ -2017,7 +2028,7 @@ public class MainActivity extends Activity {
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 builder.setDeviceCredentialAllowed(true);
             } else {
-                builder.setNegativeButton("Geräte-PIN", getMainExecutor(), new DialogInterface.OnClickListener() {
+                builder.setNegativeButton(tr("Geräte-PIN", "Device PIN"), getMainExecutor(), new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         launchLegacyDeviceCredentialConfirm();
@@ -2053,8 +2064,8 @@ public class MainActivity extends Activity {
             return;
         }
         Intent credIntent = km.createConfirmDeviceCredentialIntent(
-                AppConfig.APP_NAME + " entsperren",
-                "Bitte Geräte-PIN oder Muster bestätigen");
+                tr(AppConfig.APP_NAME + " entsperren", "Unlock " + AppConfig.APP_NAME),
+                tr("Bitte Geräte-PIN oder Muster bestätigen", "Please confirm device PIN or pattern"));
         if (credIntent != null) {
             startActivityForResult(credIntent, REQ_CONFIRM_CRED);
         } else {
@@ -2251,6 +2262,18 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void setLanguage(final String lang) {
+            mainHandler.post(new Runnable() {
+                @Override
+                public void run() {
+                    if (!isTrustedBridgeOriginOnUiThread()) return;
+                    prefs.edit().putString(AppConfig.PREF_LANGUAGE, "de".equals(lang) ? "de" : "en").apply();
+                    recreate();   // builds the native buttons and the page again in the new language
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void setPikettEnabled(final boolean enabled) {
             mainHandler.post(new Runnable() {
                 @Override
@@ -2258,7 +2281,7 @@ public class MainActivity extends Activity {
                     if (!isTrustedBridgeOriginOnUiThread()) return;
                     startOrStopPikettService(enabled);
                     Toast.makeText(MainActivity.this,
-                            enabled ? "🔔 24/7 Pikett-Modus aktiviert (dauerhaft aktiv)" : "🔕 Pikett-Modus beendet",
+                            tr(enabled ? "🔔 24/7 Pikett-Modus aktiviert (dauerhaft aktiv)" : "🔕 Pikett-Modus beendet", enabled ? "🔔 24/7 on-call mode enabled (stays active)" : "🔕 On-call mode ended"),
                             Toast.LENGTH_SHORT).show();
                 }
             });
@@ -2271,13 +2294,13 @@ public class MainActivity extends Activity {
                 public void run() {
                     if (!isTrustedBridgeOriginOnUiThread()) return;
                     if (enabled && !isDeviceSecureAvailable()) {
-                        Toast.makeText(MainActivity.this, "Bitte zuerst Fingerabdruck oder Geräte-PIN in Android aktivieren.", Toast.LENGTH_LONG).show();
+                        Toast.makeText(MainActivity.this, tr("Bitte zuerst Fingerabdruck oder Geräte-PIN in Android aktivieren.", "Please set up a fingerprint or device PIN in Android first."), Toast.LENGTH_LONG).show();
                         return;
                     }
                     prefs.edit().putBoolean(AppConfig.PREF_BIOMETRIC_ENABLED, enabled).apply();
                     notifyJsStateChanged();
                     Toast.makeText(MainActivity.this,
-                            enabled ? "🔒 Biometrie-Sperre aktiviert" : "🔓 Biometrie-Sperre deaktiviert",
+                            tr(enabled ? "🔒 Biometrie-Sperre aktiviert" : "🔓 Biometrie-Sperre deaktiviert", enabled ? "🔒 Biometric lock enabled" : "🔓 Biometric lock disabled"),
                             Toast.LENGTH_SHORT).show();
                 }
             });
@@ -2293,7 +2316,7 @@ public class MainActivity extends Activity {
                     applyWindowSecurityFlags();
                     notifyJsStateChanged();
                     Toast.makeText(MainActivity.this,
-                            enabled ? "🛡️ Screenshot- & Vorschau-Schutz aktiviert" : "📸 Screenshots vorübergehend erlaubt",
+                            tr(enabled ? "🛡️ Screenshot- & Vorschau-Schutz aktiviert" : "📸 Screenshots vorübergehend erlaubt", enabled ? "🛡️ Screenshot & preview protection enabled" : "📸 Screenshots temporarily allowed"),
                             Toast.LENGTH_SHORT).show();
                 }
             });
@@ -2306,7 +2329,7 @@ public class MainActivity extends Activity {
                 public void run() {
                     if (!isTrustedBridgeOriginOnUiThread()) return;
                     if (!isDeviceSecureAvailable()) {
-                        Toast.makeText(MainActivity.this, "Keine Geräte-Sperre in Android eingerichtet.", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(MainActivity.this, tr("Keine Geräte-Sperre in Android eingerichtet.", "No device lock set up in Android."), Toast.LENGTH_SHORT).show();
                         return;
                     }
                     engageBiometricLock();
@@ -2415,7 +2438,7 @@ public class MainActivity extends Activity {
                 public void run() {
                     if (!isTrustedBridgeOriginOnUiThread()) return;
                     copyToClipboardSecure(label != null ? label : "RMM", text != null ? text : "", true);
-                    Toast.makeText(MainActivity.this, "📋 Kopiert (wird in 60s gelöscht)", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, tr("📋 Kopiert (wird in 60s gelöscht)", "📋 Copied (cleared after 60s)"), Toast.LENGTH_SHORT).show();
                 }
             });
         }

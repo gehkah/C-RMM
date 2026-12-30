@@ -74,7 +74,7 @@ public class PikettMonitorService extends Service {
                 .putLong(AppConfig.PREF_PIKETT_STARTED_MS, startedMs)
                 .apply();
 
-        Notification fg = buildForegroundNotification("24/7 Pikett-Bereitschaft aktiv • Pruefe Alarme...");
+        Notification fg = buildForegroundNotification(Lang.tr(this, "24/7 Pikett-Bereitschaft aktiv • Pruefe Alarme...", "24/7 on-call mode active • checking alerts..."));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(NOTIF_ID_FOREGROUND, fg, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
         } else {
@@ -134,20 +134,20 @@ public class PikettMonitorService extends Service {
 
         NotificationChannel statusCh = new NotificationChannel(
                 CH_STATUS,
-                AppConfig.SHORT_NAME + " Pikett-Bereitschaft",
+                Lang.tr(this, AppConfig.SHORT_NAME + " Pikett-Bereitschaft", AppConfig.SHORT_NAME + " on-call mode"),
                 NotificationManager.IMPORTANCE_LOW
         );
-        statusCh.setDescription("Stille Statusanzeige waehrend des aktiven 24/7-Pikettmodus");
+        statusCh.setDescription(Lang.tr(this, "Stille Statusanzeige waehrend des aktiven 24/7-Pikettmodus", "Silent status display while the 24/7 on-call mode is active"));
         statusCh.setShowBadge(false);
         statusCh.setLockscreenVisibility(Notification.VISIBILITY_SECRET);
         nm.createNotificationChannel(statusCh);
 
         NotificationChannel alertCh = new NotificationChannel(
                 CH_ALERTS,
-                AppConfig.SHORT_NAME + " Sofort-Alarme (Hilfe, Zabbix, Quarantaene)",
+                Lang.tr(this, AppConfig.SHORT_NAME + " Sofort-Alarme (Hilfe, Zabbix, Quarantaene)", AppConfig.SHORT_NAME + " instant alerts (help, Zabbix, quarantine)"),
                 NotificationManager.IMPORTANCE_HIGH
         );
-        alertCh.setDescription("Sofortige Push-Alarme bei neuen Desktop-Hilfe-Anfragen, Zabbix-Ausfaellen und Quarantaene-Geraeten");
+        alertCh.setDescription(Lang.tr(this, "Sofortige Push-Alarme bei neuen Desktop-Hilfe-Anfragen, Zabbix-Ausfaellen und Quarantaene-Geraeten", "Instant alerts for new desktop help requests, Zabbix failures and quarantined devices"));
         alertCh.enableVibration(true);
         alertCh.setVibrationPattern(new long[]{0, 280, 140, 320});
         alertCh.enableLights(true);
@@ -173,13 +173,13 @@ public class PikettMonitorService extends Service {
 
         b.setSmallIcon(R.drawable.ic_stat_rmm)
          .setColor(Color.parseColor(AppConfig.ACCENT_HEX))
-         .setContentTitle(AppConfig.APP_NAME + " • 24/7 Pikett aktiv")
+         .setContentTitle(Lang.tr(this, AppConfig.APP_NAME + " • 24/7 Pikett aktiv", AppConfig.APP_NAME + " • 24/7 on-call active"))
          .setContentText(statusLine)
          .setVisibility(Notification.VISIBILITY_SECRET)
          .setOngoing(true)
          .setOnlyAlertOnce(true)
          .setContentIntent(contentPi)
-         .addAction(new Notification.Action.Builder(null, "Pikett beenden", stopPi).build());
+         .addAction(new Notification.Action.Builder(null, Lang.tr(this, "Pikett beenden", "End on-call mode"), stopPi).build());
 
         return b.build();
     }
@@ -212,7 +212,7 @@ public class PikettMonitorService extends Service {
         pubBuilder.setSmallIcon(R.drawable.ic_stat_rmm)
                   .setColor(Color.parseColor(AppConfig.ACCENT_HEX))
                   .setContentTitle(AppConfig.APP_NAME)
-                  .setContentText("Neuer Infrastruktur-Alarm – zum Anzeigen Geraet entsperren")
+                  .setContentText(Lang.tr(this, "Neuer Infrastruktur-Alarm – zum Anzeigen Geraet entsperren", "New infrastructure alert – unlock the device to view it"))
                   .setVisibility(Notification.VISIBILITY_PUBLIC);
 
         Notification.Builder b = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
@@ -327,20 +327,20 @@ public class PikettMonitorService extends Service {
         }
 
         if (res.code == 401 || res.code == 403) {
-            updateForegroundStatus("🔑 Pikett-Freigabe abgelaufen (" + nowHm + ") – bitte App einmal kurz entsperren");
+            updateForegroundStatus(Lang.tr(this, "🔑 Pikett-Freigabe abgelaufen (" + nowHm + ") – bitte App einmal kurz entsperren", "🔑 On-call access expired (" + nowHm + ") – please unlock the app once"));
             if (!sessionExpiredNotified) {
                 sessionExpiredNotified = true;
                 fireAlertNotification(
                         "auth_expired",
-                        "🔑 Pikett-Token erneuern",
-                        "Bitte " + AppConfig.APP_NAME + " kurz oeffnen und anmelden, damit der 24/7-Pikettmodus ein neues Token erhaelt.",
+                        Lang.tr(this, "🔑 Pikett-Token erneuern", "🔑 Renew on-call token"),
+                        Lang.tr(this, "Bitte " + AppConfig.APP_NAME + " kurz oeffnen und anmelden, damit der 24/7-Pikettmodus ein neues Token erhaelt.", "Please open " + AppConfig.APP_NAME + " and sign in so that the 24/7 on-call mode gets a new token."),
                         ""
                 );
             }
             return;
         }
         if (res.code != 200 || res.body.isEmpty()) {
-            updateForegroundStatus("Verbindung wird geprueft... (" + nowHm + ")");
+            updateForegroundStatus(Lang.tr(this, "Verbindung wird geprueft... (" + nowHm + ")", "Checking connection... (" + nowHm + ")"));
             return;
         }
         sessionExpiredNotified = false;
@@ -374,8 +374,8 @@ public class PikettMonitorService extends Service {
                     String key = "help:" + host + ":" + reqEntry;
                     currentActive.add(key);
                     if (!prevSeen.contains(key)) {
-                        String body = (loc.isEmpty() ? host : (host + " (" + loc + ")")) + " hat Desktop-Support angefordert:\n" + reqEntry;
-                        fireAlertNotification(key, "🆘 Hilfe-Anfrage: " + host, body, host);
+                        String body = (loc.isEmpty() ? host : (host + " (" + loc + ")")) + Lang.tr(this, " hat Desktop-Support angefordert:\n", " requested desktop support:\n") + reqEntry;
+                        fireAlertNotification(key, Lang.tr(this, "🆘 Hilfe-Anfrage: ", "🆘 Help request: ") + host, body, host);
                     }
                 }
             }
@@ -418,27 +418,27 @@ public class PikettMonitorService extends Service {
                     String key = "quar:" + pHost;
                     currentActive.add(key);
                     if (!prevSeen.contains(key)) {
-                        String body = "Neues Geraet wartet auf 1-Klick-Freigabe: " + pHost
+                        String body = Lang.tr(this, "Neues Geraet wartet auf 1-Klick-Freigabe: ", "New device is waiting for approval: ") + pHost
                                 + (pIp.isEmpty() ? "" : (" (" + pIp + ")"))
                                 + (pOs.isEmpty() ? "" : (" • " + pOs));
-                        fireAlertNotification(key, "🛡️ Quarantaene: " + pHost, body, pHost);
+                        fireAlertNotification(key, Lang.tr(this, "🛡️ Quarantaene: ", "🛡️ Quarantine: ") + pHost, body, pHost);
                     }
                 }
             }
         } catch (Exception e) {
-            updateForegroundStatus("Antwort wird geprueft... (" + nowHm + ")");
+            updateForegroundStatus(Lang.tr(this, "Antwort wird geprueft... (" + nowHm + ")", "Checking response... (" + nowHm + ")"));
             return;
         }
 
         saveSeenSet(prefs, currentActive);
 
         if (helpCount == 0 && zabbixCount == 0 && quarCount == 0) {
-            updateForegroundStatus("Bereit • Keine offenen Alarme (" + nowHm + ")");
+            updateForegroundStatus(Lang.tr(this, "Bereit • Keine offenen Alarme (" + nowHm + ")", "Ready • No open alerts (" + nowHm + ")"));
         } else {
             StringBuilder sb = new StringBuilder();
-            if (helpCount > 0) sb.append("🆘 ").append(helpCount).append(" Hilfe  ");
+            if (helpCount > 0) sb.append("🆘 ").append(helpCount).append(Lang.tr(this, " Hilfe  ", " help  "));
             if (zabbixCount > 0) sb.append("🚨 ").append(zabbixCount).append(" Zabbix  ");
-            if (quarCount > 0) sb.append("🛡️ ").append(quarCount).append(" Quarantaene  ");
+            if (quarCount > 0) sb.append("🛡️ ").append(quarCount).append(Lang.tr(this, " Quarantaene  ", " quarantine  "));
             sb.append("(").append(nowHm).append(")");
             updateForegroundStatus(sb.toString().trim());
         }

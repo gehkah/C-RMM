@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="__APP_LANG__">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>__APP_NAME__</title>
+<script>/*__APP_EN__*/</script>
 <style>
 :root {
     --bg: __BG_HEX__;
@@ -1061,6 +1062,14 @@ input, textarea, select, pre { user-select: text; font-family: inherit; }
 
                 <div class="setting-row">
                     <div>
+                        <div class="setting-title">🌍 Sprache / Language</div>
+                        <div class="setting-desc">Deutsch · English</div>
+                    </div>
+                    <button type="button" class="act-btn" id="btn-set-lang" onclick="switchAppLanguage()">DE / EN</button>
+                </div>
+
+                <div class="setting-row">
+                    <div>
                         <div class="setting-title">🌐 Vollständiges Web-Dashboard</div>
                         <div class="setting-desc">Wechselt jederzeit in die komplette Desktop-/Browser-Oberfläche (result.html) inkl. Standort-Editor, Abhängigkeits-Matrix &amp; Karte.</div>
                     </div>
@@ -1179,6 +1188,9 @@ function haptic() {
 }
 
 let toastTimer = null;
+// Terminal output is never translated, only the lines of the app itself
+function tr(text) { return window.trApp ? window.trApp(text) : text; }
+
 function showToast(msg) {
     const el = document.getElementById("app-toast");
     if (!el) return;
@@ -2730,7 +2742,8 @@ async function openTerminalSession(host) {
     const screen = document.getElementById("term-output");
     const badge = document.getElementById("term-status-badge");
     const btn = document.getElementById("btn-term-connect");
-    screen.textContent = "Verbinde Live-Shell zu " + host + " (warte auf Agent-Handshake)...\n";
+    screen.dataset.live = "1";
+    screen.textContent = tr("Verbinde Live-Shell zu " + host + " (warte auf Agent-Handshake)...") + "\n";
     badge.textContent = "Verbinde...";
     badge.className = "tag warn";
 
@@ -2739,7 +2752,7 @@ async function openTerminalSession(host) {
         body: { host: host, cols: 92, rows: 28 }
     });
     if (!res || res.status !== "ok" || !res.sessionId) {
-        screen.textContent += "❌ Fehler: " + ((res && res.message) || "Konnte Terminal-Sitzung nicht starten.") + "\n";
+        screen.textContent += tr("❌ Fehler: " + ((res && res.message) || "Konnte Terminal-Sitzung nicht starten.")) + "\n";
         badge.textContent = "Fehler";
         badge.className = "tag err";
         return;
@@ -2772,7 +2785,7 @@ async function pollTerminalIo(inputStr) {
             badge.textContent = "Beendet";
             badge.className = "tag";
             if (res && res.outB64) screen.textContent += stripAnsi(b64DecodeUtf8(res.outB64));
-            screen.textContent += "\n[Sitzung geschlossen" + (res && res.reason ? (": " + res.reason) : "") + "]\n";
+            screen.textContent += "\n" + tr("[Sitzung geschlossen" + (res && res.reason ? (": " + res.reason) : "") + "]") + "\n";
             screen.scrollTop = screen.scrollHeight;
             resetTerminalUiState();
             return;
@@ -3713,6 +3726,14 @@ function switchTab(tab) {
         ensureRepoCatalogLoaded();
         renderGeneratorAll();
     }
+}
+
+// The full dashboard in the app follows the language of the app
+try { localStorage.setItem("rmm_ui_lang", document.documentElement.lang === "de" ? "de" : "en"); } catch (e) {}
+
+function switchAppLanguage() {
+    haptic();
+    if (window.RmmBridge && window.RmmBridge.setLanguage) window.RmmBridge.setLanguage(document.documentElement.lang === "de" ? "en" : "de");
 }
 
 function togglePikettMode() {

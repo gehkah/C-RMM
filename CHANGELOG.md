@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2 (2026-12-30)
+
+- Update hold for devices and locations with reason and optional end date: package jobs, system, Docker and guest updates, mandatory packages, the kiosk and the weekly upgrade are blocked, waiting jobs are held back. Kiosk and weekly upgrade need Windows agent 3.3
+- C'RMM Vault is available in English and German: interface, manual, command line tools and mails. It starts in English and shares the language choice with the dashboard
+- C'RMM Vault: notification mails are now in English. Set `RV_MAIL_LANG=de` in `.env` to keep German mails
+- Android app 1.1.0 is available in English and German. It follows the language of the phone, the choice can be changed in the app
+
 ## 0.1.1 (2026-12-29)
 
 - Fixed: the package import identifies itself as `CRMM`; the community repository answers the default user agent of PowerShell with HTTP 403, so no updates arrived. The reason of a refusal is now in the worker log

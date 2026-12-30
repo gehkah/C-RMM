@@ -42,7 +42,7 @@ Self-hosted remote monitoring and management for Windows, Linux, Proxmox VE, Hyp
 - Optional [WindowsStager](docs/STAGER.md) on a separate VM: unattended Windows 11 and Server 2022 installation over the network with Secure Boot
 - Optional Android app for on-call work, compiled and signed for your domain
 
-The dashboard starts in English and can be switched to German. The Android app, the interfaces of WindowsStager and C'RMM Vault and most log messages are German only.
+The dashboard starts in English and can be switched to German. C'RMM Vault does the same, the Android app follows the language of the phone. The interface of WindowsStager, the client kiosk and most log messages are German only.
 
 ## Screenshots
 

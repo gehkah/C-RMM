@@ -62,7 +62,7 @@ public class RemoteTabActionReceiver extends BroadcastReceiver {
         final Context appCtx = context.getApplicationContext();
 
         if (ACTION_RECONNECT.equals(action)) {
-            Toast.makeText(appCtx, "🔄 Stosse RustDesk-Verbindung zu " + host + " neu an...", Toast.LENGTH_SHORT).show();
+            Toast.makeText(appCtx, Lang.tr(appCtx, "🔄 Stosse RustDesk-Verbindung zu " + host + " neu an...", "🔄 Reconnecting RustDesk to " + host + "..."), Toast.LENGTH_SHORT).show();
             new Thread(new Runnable() {
                 @Override
                 public void run() {
@@ -90,7 +90,7 @@ public class RemoteTabActionReceiver extends BroadcastReceiver {
                         @Override
                         public void run() {
                             Toast.makeText(appCtx,
-                                    fOk ? ("✅ RustDesk-Connect an " + host + " gesendet!") : ("⚠️ Neuverbindung zu " + host + " fehlgeschlagen."),
+                                    Lang.tr(appCtx, fOk ? ("✅ RustDesk-Connect an " + host + " gesendet!") : ("⚠️ Neuverbindung zu " + host + " fehlgeschlagen."), fOk ? ("✅ RustDesk connect sent to " + host + "!") : ("⚠️ Reconnecting to " + host + " failed.")),
                                     Toast.LENGTH_SHORT).show();
                             pending.finish();
                         }
@@ -144,10 +144,10 @@ public class RemoteTabActionReceiver extends BroadcastReceiver {
                                 }
                                 if (launchNative) {
                                     if (finalId.isEmpty()) {
-                                        Toast.makeText(appCtx, "Keine RustDesk-ID für " + host + " hinterlegt.", Toast.LENGTH_LONG).show();
+                                        Toast.makeText(appCtx, Lang.tr(appCtx, "Keine RustDesk-ID für " + host + " hinterlegt.", "No RustDesk ID stored for " + host + "."), Toast.LENGTH_LONG).show();
                                         return;
                                     }
-                                    Toast.makeText(appCtx, "🔑 Passwort kopiert (60s Schutz) – starte RustDesk App (" + finalId + ")", Toast.LENGTH_LONG).show();
+                                    Toast.makeText(appCtx, Lang.tr(appCtx, "🔑 Passwort kopiert (60s Schutz) – starte RustDesk App (" + finalId + ")", "🔑 Password copied (cleared after 60s) – starting the RustDesk app (" + finalId + ")"), Toast.LENGTH_LONG).show();
                                     try {
                                         Intent i1 = new Intent(Intent.ACTION_VIEW, Uri.parse("rustdesk://connection/new/" + finalId));
                                         i1.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -158,14 +158,14 @@ public class RemoteTabActionReceiver extends BroadcastReceiver {
                                             i2.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                                             appCtx.startActivity(i2);
                                         } catch (Exception e2) {
-                                            Toast.makeText(appCtx, "Native RustDesk-App ist nicht installiert.", Toast.LENGTH_LONG).show();
+                                            Toast.makeText(appCtx, Lang.tr(appCtx, "Native RustDesk-App ist nicht installiert.", "The RustDesk app is not installed."), Toast.LENGTH_LONG).show();
                                         }
                                     }
                                 } else {
                                     if (finalPwd.isEmpty()) {
-                                        Toast.makeText(appCtx, "Kein RustDesk-Passwort für " + host + " verfügbar.", Toast.LENGTH_SHORT).show();
+                                        Toast.makeText(appCtx, Lang.tr(appCtx, "Kein RustDesk-Passwort für " + host + " verfügbar.", "No RustDesk password available for " + host + "."), Toast.LENGTH_SHORT).show();
                                     } else {
-                                        Toast.makeText(appCtx, "🔑 RustDesk-Passwort für " + host + " kopiert (wird in 60s gelöscht)!", Toast.LENGTH_LONG).show();
+                                        Toast.makeText(appCtx, Lang.tr(appCtx, "🔑 RustDesk-Passwort für " + host + " kopiert (wird in 60s gelöscht)!", "🔑 RustDesk password for " + host + " copied (cleared after 60s)!"), Toast.LENGTH_LONG).show();
                                     }
                                 }
                             } finally {
@@ -183,7 +183,7 @@ public class RemoteTabActionReceiver extends BroadcastReceiver {
     private static void copySensitiveWithAutoClear(final Context ctx, String pwd) {
         ClipboardManager cbm = (ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
         if (cbm == null) return;
-        ClipData clip = ClipData.newPlainText("RustDesk Passwort", pwd);
+        ClipData clip = ClipData.newPlainText("RustDesk", pwd);
         try {
             ClipDescription desc = clip.getDescription();
             if (desc != null) {

@@ -25,4 +25,5 @@ public final class AppConfig {
     public static final String PREF_PIKETT_SEEN_KEYS = "pikett_seen_keys";
     public static final String PREF_PIKETT_TOKEN = "pikett_ro_token";
     public static final String PREF_RECENT_REMOTES = "recent_remotes_json";
+    public static final String PREF_LANGUAGE = "language";
 }

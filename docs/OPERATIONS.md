@@ -253,14 +253,15 @@ Linux, Proxmox and Synology devices have a terminal with `root` rights directly 
 
 ### Android app
 
-`./rmmctl android` rebuilds the app. After that, every `./rmmctl update` does this automatically if something has changed. The signing key is in the volume `android_keys` and is part of the backup. **If it is lost, the app must be reinstalled on every phone.**
+The app is in German on phones set to German, otherwise in English; the choice can be changed in the app under **Terminal & app**. `./rmmctl android` rebuilds the app. After that, every `./rmmctl update` does this automatically if something has changed. The signing key is in the volume `android_keys` and is part of the backup. **If it is lost, the app must be reinstalled on every phone.**
 
 ### C'RMM Vault
 
-`sudo ./rmmctl releasevault` switches the module on. It is then available at `https://rmm.example.com/rv/` and in the dashboard through **📦 Vault**. It versions your own projects, shows diff and change note, and puts a release on a target system on **commit**. Interface and [manual](../releasevault/HANDBUCH.md) are German only.
+`sudo ./rmmctl releasevault` switches the module on. It is then available at `https://rmm.example.com/rv/` and in the dashboard through **📦 Vault**. It versions your own projects, shows diff and change note, and puts a release on a target system on **commit**. The interface starts in English and can be switched to German. Manual: [HANDBOOK.md](../releasevault/HANDBOOK.md).
 
 - People sign in through Authelia. New accounts get the role in `RV_DEFAULT_ROLE` in `.env` (default `admin`; `viewer`, `editor` and `releaser` are possible).
 - Target systems need their own agent, the interface shows the command.
+- Notification mails are written in English. For German mails set `RV_MAIL_LANG=de` in `.env` and run `docker compose up -d`.
 - Never change `RV_SECRET_KEY`, stored credentials would be lost.
 - With the bundled NPMplus nothing else is needed: the command excludes only the upload address from its web application firewall (`data/npmplus/custom_nginx/server_proxy.conf`).
 - Your own proxy (`EDGE=external`) must pass WebSockets and allow uploads up to 1 GB.

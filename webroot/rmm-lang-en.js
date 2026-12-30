@@ -4,6 +4,9 @@
 // {0} {1} ... are values and are translated as well where a translation exists.
 window.rmmMessages = (function () {
     var EN = {
+        "Ungültiger Hostname.": "Invalid host name.",
+        "Ungültiger oder fehlender X-RMM-Token.": "Invalid or missing X-RMM-Token.",
+        "INFRACVE_RMM_API_TOKEN ist auf dem CVE-Server noch nicht konfiguriert.": "INFRACVE_RMM_API_TOKEN is not configured on the CVE server yet.",
         "Geräte-Spezifikationen, Seriennummer & Garantieabdeckung anzeigen": "Show device specifications, serial number & warranty",
         "APT-Paket-Updates & Kernel-Status für diesen Linux-Host anzeigen": "Show APT package updates & kernel state of this Linux host",
         "Synology Paket-Zentrum (.spk) & DSM-Betriebssystem-Updates anzeigen": "Show Synology Package Center (.spk) & DSM operating system updates",

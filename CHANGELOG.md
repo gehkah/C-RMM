@@ -6,6 +6,7 @@
 - C'RMM Vault is available in English and German: interface, manual, command line tools and mails. It starts in English and shares the language choice with the dashboard
 - Dashboard: dialogs, tooltips, messages and logs of server and agents are now also in English if English is selected
 - Kiosk, remote control in the browser and WindowsStager are available in English and German. The kiosk follows the language of Windows, remote control the dashboard, WindowsStager has its own button. `STAGER_LANG` in the `.env` of the stager sets the language of the screens during the installation
+- CVE scanner: administration page, reports, mails, push messages and guide are available in English and German
 - Mails to customers and technicians are now in English. Set `MAIL_LANG=de` in `.env` to keep German mails
 - Android app 1.1.0 is available in English and German. It follows the language of the phone, the choice can be changed in the app
 

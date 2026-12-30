@@ -74,7 +74,7 @@ Die Regel gilt für alle Geräte des Standorts, auch für später freigegebene. 
 | Android-App | `sudo ./rmmctl android --accept-sdk-license` |
 | Eigene Projekte versionieren und ausrollen | `sudo ./rmmctl releasevault`, siehe [Betriebsanleitung](OPERATIONS.de.md#crmm-vault) |
 | Zabbix-Alarme | [Betriebsanleitung](OPERATIONS.de.md#zabbix) |
-| Server, Firewalls und Hypervisoren scannen | [CVE-Scanner](../cve-scanner/README.md) |
+| Server, Firewalls und Hypervisoren scannen | [CVE-Scanner](../cve-scanner/README.de.md) |
 
 Zum Schluss den [Abnahmetest](INSTALL.de.md#7-abnahmetest) durchgehen.
 

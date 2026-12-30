@@ -258,6 +258,7 @@ services:
       INFRACVE_ADMIN_PASSWORD: ${CVE_ADMIN_PASSWORD:?run ./install.sh first}
       INFRACVE_RMM_API_TOKEN: ${CVE_API_TOKEN:?run ./install.sh first}
       INFRACVE_NVD_API_KEY: ${NVD_API_KEY:-}
+      INFRACVE_LANG: ${MAIL_LANG:-en}
     ports:
       - "127.0.0.1:${CVE_UI_PORT:-8443}:8443"
     volumes:

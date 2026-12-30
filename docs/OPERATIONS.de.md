@@ -204,7 +204,7 @@ Webhook per POST an `https://rmm.example.com/register.aspx?zabbix=1` mit dem Hea
 
 ### CVE-Scanner
 
-`./rmmctl cve-login` zeigt Login und Adresse. Die Oberfläche ist nur über einen Tunnel erreichbar: `ssh -L 8443:127.0.0.1:8443 root@VM`. Anbindung von Hypervisoren, Firewalls und KeePassXC: [cve-scanner/README.md](../cve-scanner/README.md).
+`./rmmctl cve-login` zeigt Login und Adresse. Die Oberfläche ist nur über einen Tunnel erreichbar: `ssh -L 8443:127.0.0.1:8443 root@VM`. Anbindung von Hypervisoren, Firewalls und KeePassXC: [cve-scanner/README.de.md](../cve-scanner/README.de.md).
 
 ### Proxmox und community-scripts
 
@@ -261,7 +261,7 @@ Die App ist auf deutsch eingestellten Telefonen deutsch, sonst englisch; umstell
 
 - Die Anmeldung läuft über Authelia. Neue Konten erhalten die Rolle aus `RV_DEFAULT_ROLE` in `.env` (Standard `admin`; möglich sind `viewer`, `editor`, `releaser`).
 - Zielsysteme brauchen einen eigenen Agenten, den Befehl zeigt die Oberfläche unter *Agents & Binaries*.
-- Mails des Vaults und des RMM sind englisch. Für deutsche Mails `MAIL_LANG=de` in `.env` setzen und `docker compose up -d` ausführen.
+- Mails des RMM, des Vaults und des CVE-Scanners sind englisch. Für deutsche Mails `MAIL_LANG=de` in `.env` setzen und `docker compose up -d` ausführen.
 - `RV_SECRET_KEY` nie ändern, sonst sind gespeicherte Zugangsdaten verloren.
 - Mit dem mitgelieferten NPMplus ist nichts weiter nötig: Der Befehl nimmt nur die Upload-Adresse von dessen Web-Firewall aus (`data/npmplus/custom_nginx/server_proxy.conf`).
 - Ein eigener Proxy (`EDGE=external`) muss WebSockets durchlassen und Uploads bis 1 GB erlauben.

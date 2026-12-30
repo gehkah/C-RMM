@@ -833,7 +833,7 @@ input, textarea, select, pre { user-select: text; font-family: inherit; }
 
                         <div id="gen-pkg-wrap" style="display:none;">
                             <label class="lbl-sm">📦 Paketname (Chocolatey-Katalog, APT oder Synology SPK):</label>
-                            <input type="search" id="gen-pkg-input" class="inp" placeholder="Tippen zum Suchen (z. B. firefox, 7zip, dglabguard, htop)..." autocomplete="off" oninput="onGenPkgInput(this.value)">
+                            <input type="search" id="gen-pkg-input" class="inp" placeholder="Tippen zum Suchen (z. B. firefox, 7zip, keepassxc, htop)..." autocomplete="off" oninput="onGenPkgInput(this.value)">
                             <div id="gen-pkg-suggest" class="pkg-suggest-box"></div>
                         </div>
 
@@ -880,7 +880,7 @@ input, textarea, select, pre { user-select: text; font-family: inherit; }
                         <details id="gen-gpo-add-details" style="margin-top:8px;border-top:1px solid var(--border);padding-top:8px;">
                             <summary style="cursor:pointer;font-size:0.78rem;font-weight:800;color:var(--accent2);">➕ Pflicht-Paket für gewählten Standort hinzufügen / ändern</summary>
                             <div style="margin-top:8px;">
-                                <label class="lbl-sm">Paketname (z. B. dglabguard, firefox, 7zip):</label>
+                                <label class="lbl-sm">Paketname (z. B. keepassxc, firefox, 7zip):</label>
                                 <input type="text" id="gpo-pkg-id" class="inp" placeholder="Paket-ID eingeben..." autocomplete="off">
                                 <label class="lbl-sm">Zielgruppe am Standort:</label>
                                 <select id="gpo-scope" class="inp">

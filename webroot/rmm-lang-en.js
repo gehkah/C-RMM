@@ -1750,7 +1750,7 @@ window.rmmMessages = (function () {
         "⚡ Jetzt ausrollen ({0})": "⚡ Roll out now ({0})",
         "✏️ Bearbeite Regel \"{0}\" – du kannst oben z. B. Zusatz-Hosts wie TERM01, TERM02, TERM03 ergänzen und speichern.": "✏️ Editing rule \"{0}\" – above you can add e.g. additional hosts such as TERM01, TERM02, TERM03 and save.",
         "Bitte zuerst einen Standort auswählen.": "Please choose a location first.",
-        "Bitte einen gültigen Paketnamen eingeben (z. B. teamviewer oder dglabguard).": "Please enter a valid package name (e.g. teamviewer or dglabguard).",
+        "Bitte einen gültigen Paketnamen eingeben (z. B. teamviewer oder keepassxc).": "Please enter a valid package name (e.g. teamviewer or keepassxc).",
         "✅ Pflicht-Paket \"{0}\" für {1} aktiviert! ({2} Sofort-Job(s) auf Online-Hosts eingereiht; Offline-/Neugeräte folgen automatisch per Heartbeat.)": "✅ Mandatory package \"{0}\" for {1} activated! ({2} job(s) queued on online hosts; offline/new devices follow automatically through the heartbeat.)",
         "Netzwerkfehler beim Speichern der Standort-Abhängigkeit.": "Network error while saving the location dependency.",
         "Status konnte nicht geändert werden.": "The state could not be changed.",

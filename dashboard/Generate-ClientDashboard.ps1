@@ -22909,7 +22909,7 @@ $fullHtml = @"
 
         var pkgId = pkgInp ? String(pkgInp.value || '').trim().toLowerCase() : '';
         if (!sk) { showSiteDepsFeedback('Bitte zuerst einen Standort auswählen.', true); return; }
-        if (!pkgId) { showSiteDepsFeedback('Bitte einen gültigen Paketnamen eingeben (z. B. teamviewer oder dglabguard).', true); return; }
+        if (!pkgId) { showSiteDepsFeedback('Bitte einen gültigen Paketnamen eingeben (z. B. teamviewer oder keepassxc).', true); return; }
 
         var payload = {
             siteKey: sk,

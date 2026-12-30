@@ -111,6 +111,18 @@ Restarts and actions on VMs expire quickly on purpose, so that they do not run d
 - **Several devices:** the buttons for all devices and for a location only reach devices that are switched on. The **⚙️ Location Generator** has the option *Include devices that are switched off*.
 - **Permanently:** mandatory software on the location also applies to devices that are added later.
 
+### Hold updates
+
+For devices and locations where nothing may be changed: **🔓 Hold updates** on the device card, on the location or in the location manager. A reason is required, an end date is optional. The hold includes that day.
+
+- **Device:** *Same as location*, *On hold* or *Always allowed*. The setting of the device takes precedence.
+- **On hold are** installing, updating and removing packages, Windows, APT and DSM updates, Docker and guest updates, mandatory software, the kiosk and the upgrade on Fridays. The agent itself is not updated either.
+- **Still possible are** inventory, update scan, CVE scan, remote control and restart.
+- **Waiting jobs** are held back and run after the hold is lifted, unless they have expired by then. Jobs that are already running are not stopped.
+- **There are no exceptions for single jobs.** Lift the hold to update. The history shows who set and lifted it.
+- **Not affected** are updates the device starts itself: Windows Update, `unattended-upgrades`, the automatic updates of DSM.
+- **Update the agent first:** the kiosk and the upgrade on Fridays respect the hold from Windows agent 3.3 on. The dialog lists devices with an older agent.
+
 ### Common tasks
 
 | I want to … | How |
@@ -123,6 +135,7 @@ Restarts and actions on VMs expire quickly on purpose, so that they do not run d
 | see the screen of a device | **🖥️ RustDesk** on the card |
 | open a root console | **>_ Terminal** on the card (Linux, Proxmox, Synology) |
 | control or migrate VMs | **🟧 Proxmox & VMs** on the card of the host |
+| prevent updates on a device or location | **🔓 Hold updates** on the card or the location |
 | update Docker stacks | **Docker** on the card. Mark important stacks as critical or lock them first |
 | move a device to another location | *Location* on the card |
 | reconnect a reinstalled device | *Location* on the card → reset the secret, then approve it again in the quarantine after its next heartbeat |

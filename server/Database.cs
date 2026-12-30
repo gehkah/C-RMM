@@ -18,7 +18,10 @@ CREATE TABLE IF NOT EXISTS ClientUpdates (
 CREATE TABLE IF NOT EXISTS Jobs (
     Id TEXT PRIMARY KEY, Host TEXT, PackageId TEXT, Version TEXT, Action TEXT, Status TEXT, CreatedAt TEXT,
     StartedAt TEXT DEFAULT '', CompletedAt TEXT, OutputLog TEXT, TriggeredBy TEXT DEFAULT '', TimedOutByServer INTEGER DEFAULT 0);
-CREATE INDEX IF NOT EXISTS idx_jobs_host_status ON Jobs(Host, Status);";
+CREATE INDEX IF NOT EXISTS idx_jobs_host_status ON Jobs(Host, Status);
+CREATE TABLE IF NOT EXISTS UpdateHolds (
+    Scope TEXT NOT NULL, Target TEXT NOT NULL COLLATE NOCASE, Mode TEXT NOT NULL, Reason TEXT NOT NULL,
+    Until TEXT NOT NULL DEFAULT '', SetAt TEXT NOT NULL, SetBy TEXT NOT NULL, PRIMARY KEY (Scope, Target));";
 
     public static void EnsureCreated() {
         string path = Path.Combine(AppConfig.WebRoot, "App_Data", "rmm.db");

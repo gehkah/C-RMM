@@ -48,6 +48,7 @@ public sealed class JobsPage : PageBase {
         public string completedAt { get; set; }
         public string outputLog { get; set; }
         public string triggeredBy { get; set; }
+        public string holdReason { get; set; } // only in the list of open jobs: why a waiting job is not handed out
     }
 
     public class TerminalSessionState {
@@ -2514,6 +2515,7 @@ public sealed class JobsPage : PageBase {
                             "yyyy-MM-ddTHH:mm:ss", "MM/dd/yyyy HH:mm:ss", "M/d/yyyy h:mm:ss tt"
                         };
                         DateTime nowLocal = DateTime.Now;
+                        var staleHolds = UpdateHolds.Load(conn);
 
                         using (var openCmd = new SQLiteCommand("SELECT Id, Host, PackageId, Version, Action, Status, CreatedAt, StartedAt, CompletedAt, OutputLog, TriggeredBy FROM Jobs WHERE Status IN ('pending', 'in_progress')", conn)) {
                             using (var rOpen = openCmd.ExecuteReader()) {
@@ -2561,7 +2563,9 @@ public sealed class JobsPage : PageBase {
                                             startedAt = sAtStr,
                                             completedAt = nowLocal.ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.InvariantCulture),
                                             outputLog = (oldLog + (stStr == "pending"
-                                                ? "\nNicht abgeholt: Das Gerät hat sich in der Wartezeit nicht gemeldet."
+                                                ? (staleHolds.FindForJob(rOpen["Host"] as string, actLower, pkgLower) != null
+                                                    ? "\nNicht ausgeführt: Updates waren bis zum Ende der Wartezeit gesperrt."
+                                                    : "\nNicht abgeholt: Das Gerät hat sich in der Wartezeit nicht gemeldet.")
                                                 : "\nTimeout (> " + (int)maxMins + " Min. ohne Rückmeldung)")).Trim(),
                                             triggeredBy = rOpen["TriggeredBy"] as string ?? ""
                                         });
@@ -2678,6 +2682,9 @@ public sealed class JobsPage : PageBase {
                     int invalidCount = 0;
                     int lastRejectStatus = 400;
                     string lastRejectMessage = "";
+                    int heldCount = 0;
+                    string heldMessage = "";
+                    var holds = UpdateHolds.Load(conn);
                     string lastJobId = "";
                     string batchNow = DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.InvariantCulture);
 
@@ -2695,6 +2702,16 @@ public sealed class JobsPage : PageBase {
                                 !Regex.IsMatch(tAct, @"^(?i)(install|upgrade|uninstall|kbinstall|cvescan)$") ||
                                 (!string.IsNullOrEmpty(tVer) && !Regex.IsMatch(tVer, @"^[a-zA-Z0-9\.\-\+_]{1,64}$"))) {
                                 invalidCount++;
+                                continue;
+                            }
+
+                            string hold = holds.RefuseJob(tHost, tAct, tPkg);
+                            if (hold != null) {
+                                invalidCount++;
+                                heldCount++;
+                                heldMessage = hold;
+                                lastRejectStatus = 403;
+                                lastRejectMessage = heldMessage;
                                 continue;
                             }
 
@@ -2786,7 +2803,9 @@ public sealed class JobsPage : PageBase {
                         Response.StatusCode = lastRejectStatus >= 400 ? lastRejectStatus : 400;
                         Response.Write(js.Serialize(new {
                             status = "error",
-                            message = !string.IsNullOrEmpty(lastRejectMessage) ? lastRejectMessage : "All job entries were invalid"
+                            message = !string.IsNullOrEmpty(lastRejectMessage) ? lastRejectMessage : "All job entries were invalid",
+                            held = heldCount,
+                            heldMessage = heldMessage
                         }));
                         return;
                     }
@@ -2797,6 +2816,8 @@ public sealed class JobsPage : PageBase {
                         alreadyQueued = dupCount,
                         accepted = acceptedTotal,
                         invalid = invalidCount,
+                        held = heldCount,
+                        heldMessage = heldMessage,
                         jobId = lastJobId,
                         triggeredBy = actor
                     }));
@@ -2895,6 +2916,13 @@ public sealed class JobsPage : PageBase {
                         (!string.IsNullOrEmpty(ver) && !Regex.IsMatch(ver, @"^[a-zA-Z0-9\.\-\+_]{1,64}$"))) {
                         Response.StatusCode = 400;
                         Response.Write("{\"status\":\"error\",\"message\":\"Invalid job parameter format\"}");
+                        return;
+                    }
+
+                    string createHold = UpdateHolds.Load(conn).RefuseJob(targetHost, act, pkgId);
+                    if (createHold != null) {
+                        Response.StatusCode = 403;
+                        Response.Write(js.Serialize(new { status = "error", message = createHold, held = 1, heldMessage = createHold }));
                         return;
                     }
 
@@ -3341,11 +3369,14 @@ public sealed class JobsPage : PageBase {
                         return;
                     }
 
+                    // Jobs that were queued before the hold stay in the queue until it ends or they expire
+                    var pickupHolds = UpdateHolds.Load(conn);
                     DeploymentJob pendingJob = null;
-                    using (var selCmd = new SQLiteCommand("SELECT Id, Host, PackageId, Version, Action, Status, CreatedAt, StartedAt, CompletedAt, OutputLog, TriggeredBy FROM Jobs WHERE UPPER(Host) = @host AND Status = 'pending' ORDER BY CASE WHEN LOWER(Action) = 'cvescan' OR LOWER(PackageId) IN ('cve_scan', 'cve-scan') THEN 1 ELSE 0 END ASC, rowid ASC LIMIT 1", conn)) {
+                    using (var selCmd = new SQLiteCommand("SELECT Id, Host, PackageId, Version, Action, Status, CreatedAt, StartedAt, CompletedAt, OutputLog, TriggeredBy FROM Jobs WHERE UPPER(Host) = @host AND Status = 'pending' ORDER BY CASE WHEN LOWER(Action) = 'cvescan' OR LOWER(PackageId) IN ('cve_scan', 'cve-scan') THEN 1 ELSE 0 END ASC, rowid ASC", conn)) {
                         selCmd.Parameters.AddWithValue("@host", queryHost);
                         using (var reader = selCmd.ExecuteReader()) {
-                            if (reader.Read()) {
+                            while (pendingJob == null && reader.Read()) {
+                                if (pickupHolds.FindForJob(queryHost, reader["Action"] as string, reader["PackageId"] as string) != null) continue;
                                 pendingJob = new DeploymentJob {
                                     id = reader["Id"] as string,
                                     host = reader["Host"] as string,
@@ -3403,10 +3434,14 @@ public sealed class JobsPage : PageBase {
                 }
 
                 var activeJobs = new List<DeploymentJob>();
+                var listHolds = UpdateHolds.Load(conn);
                 using (var allCmd = new SQLiteCommand("SELECT Id, Host, PackageId, Version, Action, Status, CreatedAt, StartedAt, CompletedAt, OutputLog, TriggeredBy FROM Jobs WHERE Status IN ('pending', 'in_progress') ORDER BY CreatedAt DESC", conn)) {
                     using (var reader = allCmd.ExecuteReader()) {
                         while (reader.Read()) {
+                            var jobHold = (reader["Status"] as string) == "pending"
+                                ? listHolds.FindForJob(reader["Host"] as string, reader["Action"] as string, reader["PackageId"] as string) : null;
                             activeJobs.Add(new DeploymentJob {
+                                holdReason = jobHold != null ? jobHold.Reason : null,
                                 id = reader["Id"] as string,
                                 host = reader["Host"] as string,
                                 packageId = reader["PackageId"] as string,

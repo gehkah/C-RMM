@@ -348,6 +348,24 @@ namespace Crmm.Agent {
             }
         }
 
+        // Update hold set in the dashboard. The kiosk and weekly-upgrade.ps1 use the last known state while the server is out of reach.
+        private static bool IsUpdateHeld() {
+            return GetRegistryConfigString("UpdateHold", "").Trim() == "1";
+        }
+
+        private void SyncUpdateHoldFromServerResponse(string respJson) {
+            if (string.IsNullOrEmpty(respJson)) return;
+            try {
+                string hold = GetJsonValue(respJson, "updateHold");
+                if ((hold != "0" && hold != "1") || (hold == "1") == IsUpdateHeld()) return;
+                using (var key = OpenOrCreateLockedRegistryKey()) {
+                    if (key != null) key.SetValue("UpdateHold", hold, RegistryValueKind.String);
+                }
+            } catch (Exception ex) {
+                LogError("SyncUpdateHoldFromServerResponse", ex);
+            }
+        }
+
         private static void DeleteFilesSkipReparsePoints(string dirPath, int maxDepth) {
             if (maxDepth < 0 || string.IsNullOrWhiteSpace(dirPath)) return;
             try {
@@ -2684,7 +2702,15 @@ namespace Crmm.Agent {
                     ReportToDashboard("\uD83D\uDDA5\uFE0F Kiosk" + userBadge + ": Suche nach Windows-Updates abgeschlossen");
                     writer.WriteLine("[DONE] Vorgang abgeschlossen.");
                     return;
-                } else if (req.Equals("WINUPDATE_INSTALL", StringComparison.OrdinalIgnoreCase)) {
+                }
+
+                if (IsUpdateHeld()) {
+                    writer.WriteLine("[FEHLER] Installationen und Updates sind fuer dieses Geraet gesperrt. Bitte an die IT wenden.");
+                    writer.WriteLine("[DONE] Vorgang abgeschlossen.");
+                    return;
+                }
+
+                if (req.Equals("WINUPDATE_INSTALL", StringComparison.OrdinalIgnoreCase)) {
                     if (!callerIsAdmin && !hasValidKioskToken) {
                         writer.WriteLine("[FEHLER] Nicht autorisiert: Kiosk-Authentifizierung erforderlich.");
                         writer.WriteLine("[DONE] Vorgang abgeschlossen.");
@@ -5163,6 +5189,7 @@ namespace Crmm.Agent {
                     if (respBytes != null && respBytes.Length > 0) {
                         string respJson = Encoding.UTF8.GetString(respBytes);
                         SyncKioskAuthVerifierFromServerResponse(respJson);
+                        SyncUpdateHoldFromServerResponse(respJson);
                     }
                 }
                 return true;

@@ -2611,6 +2611,7 @@ function Format-RmmActionText([string]$rawText, [bool]$isLinuxClient = $false, [
 
     # 4. System-Events
     if ($t -match "(?i)^RolloutDaemon-Init$") { return "$icoRocket Client wurde initial eingerichtet (AD-Rollout)" }
+    if ($t -match "(?i)^WeeklyUpgrade-Held$") { return "$([char]::ConvertFromUtf32(0x1F512)) W${chOe}chentliches Auto-Update ausgelassen (Updates gesperrt)" }
     if ($t -match "(?i)^WeeklyUpgrade-Done$") { return "$icoCheck W${chOe}chentliches Auto-Update erfolgreich ausgef${chUe}hrt" }
 
     return $t
@@ -8751,6 +8752,19 @@ $fullHtml = @"
     });
 
     async function postRmmQueuePayload(payload) {
+        const res = await sendRmmQueuePayload(payload);
+        if (res) {
+            res.clone().json().then(data => {
+                if (!data || !data.held) return;
+                const more = data.held > 1 ? (window.rmmLang === 'en' ? ' (+ ' + (data.held - 1) + ' more jobs)' : ' (+ ' + (data.held - 1) + ' weitere Aufträge)') : '';
+                // After the generic message of the caller
+                setTimeout(() => showFleetBanner('🔒 ' + data.heldMessage + more, true), 400);
+            }).catch(() => {});
+        }
+        return res;
+    }
+
+    async function sendRmmQueuePayload(payload) {
         const reqOpts = {
             method: 'POST',
             credentials: 'same-origin',
@@ -9325,6 +9339,7 @@ $fullHtml = @"
         if (act === 'rustdesk') {
             return '\uD83D\uDDA5\uFE0F RustDesk Web-Fernwartung gestartet (ID: ' + safePkg + ')';
         }
+        if (act === 'updatehold') return escapeHtml(item.outputLog || '');
         if (act === 'support_resolved') {
             return '\uD83C\uDD98 Remote-Hilfe-Anfrage als erledigt abgeschlossen';
         }
@@ -9425,6 +9440,7 @@ $fullHtml = @"
             if (item.status === 'pending' && item.id) {
                 const hostEl = document.getElementById('host_item_' + String(hostName).trim().toUpperCase());
                 if (hostEl && hostEl.getAttribute('data-status') !== 'online') statusLabel = 'Wartet auf Gerät (offline)';
+                if (item.holdReason) { statusIcon = '🔒'; statusLabel = 'Zurückgehalten (Updates gesperrt)'; statusColor = 'var(--or-300)'; }
                 cancelHtml = '<button type="button" data-job-id="' + escapeHtml(item.id) + '" onclick="cancelPendingJob(this)" class="upgrade-btn" style="background: rgba(244, 63, 94, 0.18); color: var(--ro-300); border: 1px solid rgba(244, 63, 94, 0.4); padding: 3px 9px; font-size: 0.72rem;">🚫 Auftrag abbrechen</button>';
             }
             let descHtml = formatHistoryItemDescription(item);
@@ -14449,6 +14465,7 @@ $fullHtml = @"
 
         // 4. System-Events
         if (/^RolloutDaemon-Init$/i.test(t)) return "\uD83D\uDE80 Client wurde initial eingerichtet (AD-Rollout)";
+        if (/^WeeklyUpgrade-Held$/i.test(t)) return "\uD83D\uDD12 W\u00F6chentliches Auto-Update ausgelassen (Updates gesperrt)";
         if (/^WeeklyUpgrade-Done$/i.test(t)) return "\u2705 W\u00F6chentliches Auto-Update erfolgreich ausgef\u00FChrt";
 
         return t;
@@ -14823,6 +14840,7 @@ $fullHtml = @"
             let fleetHasChocoUpdates = false;
             const siteHasUpdatesMap = {};
 
+            applySiteHoldUi(clients);
             clients.forEach(client => {
                 const hostName = client.host ? client.host.trim().toUpperCase() : '';
                 if (!hostName || hostName.includes('$') || hostName.includes('COMPUTERNAME')) return;
@@ -14954,6 +14972,7 @@ $fullHtml = @"
 
                 const els = getHostItemCachedEls(hostItem, hostName);
                 if (!els.parentAcc) els.parentAcc = hostItem.closest('details.location-accordion');
+                applyHostHoldUi(hostItem, client.updateHold || null);
                 const actionsContainer = els.actionsContainer;
                 if (actionsContainer && hostItem._lastActPollSig !== pollSig) {
                     hostItem._lastActPollSig = pollSig;
@@ -17448,7 +17467,210 @@ $fullHtml = @"
     </div>
 </div>
 
+<div class="modal-overlay" id="update-hold-modal">
+    <div class="modal-box" style="width: 540px; max-width: 95%;">
+        <div class="modal-header">
+            <h3 style="color: var(--accent);">🔒 Updatesperre</h3>
+            <button class="modal-close" onclick="closeUpdateHoldModal()">✕ Schließen</button>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 12px; font-size: 0.84rem;">
+            <div style="background: rgba(var(--rgb-s900), 0.75); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;">
+                <div style="font-size: 0.98rem; font-weight: 800; color: var(--tx-50);" id="uh-target">-</div>
+                <div style="font-size: 0.78rem; color: var(--tx-300); margin-top: 3px;" id="uh-current"></div>
+            </div>
+            <div>
+                <label for="uh-mode" style="display: block; color: var(--text-muted); font-size: 0.78rem; font-weight: 700; margin-bottom: 4px;">Updates und Pakete</label>
+                <select id="uh-mode" class="host-jump-input" style="width: 100%; padding: 9px 12px; font-size: 0.85rem;" onchange="syncUpdateHoldForm()"></select>
+            </div>
+            <div id="uh-fields" style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <div style="flex: 1; min-width: 220px;">
+                    <label for="uh-reason" style="display: block; color: var(--text-muted); font-size: 0.78rem; font-weight: 700; margin-bottom: 4px;">Grund (Pflichtfeld)</label>
+                    <input type="text" id="uh-reason" class="host-jump-input" style="width: 100%;" maxlength="200" placeholder="z. B. Produktionsserver, Update nur im Wartungsfenster">
+                </div>
+                <div>
+                    <label for="uh-until" style="display: block; color: var(--text-muted); font-size: 0.78rem; font-weight: 700; margin-bottom: 4px;">Gilt bis einschließlich (leer = unbegrenzt)</label>
+                    <input type="date" id="uh-until" class="host-jump-input" style="width: 100%;">
+                </div>
+            </div>
+            <div style="font-size: 0.76rem; color: var(--tx-400); line-height: 1.5;">
+                <div>Gesperrt: Pakete installieren, aktualisieren und entfernen, Windows-, APT- und DSM-Updates, Docker- und Gast-Updates, Pflicht-Pakete, Kiosk und die Aktualisierung am Freitag. Wartende Aufträge werden zurückgehalten.</div>
+                <div style="margin-top: 5px;">Weiter möglich: Inventar, Update-Suche, CVE-Scan, Fernwartung und Neustart.</div>
+                <div style="margin-top: 5px;">Nicht betroffen sind Updates, die das Gerät selbst startet (Windows Update, unattended-upgrades, DSM-Automatik).</div>
+            </div>
+            <div id="uh-agent-warning" style="display: none; font-size: 0.78rem; padding: 7px 10px; border-radius: 6px; background: rgba(249,115,22,0.12); border: 1px solid rgba(249,115,22,0.45); color: var(--or-300);"></div>
+            <div id="uh-error" style="display: none; font-size: 0.78rem; padding: 7px 10px; border-radius: 6px; background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.45); color: var(--re-300);"></div>
+            <button type="button" id="uh-save" onclick="saveUpdateHold()" style="background: linear-gradient(135deg, #0d9488, #008cc7); color: #fff; border: 1px solid rgba(1, 160, 226, 0.45); padding: 10px 14px; border-radius: 10px; font-size: 0.84rem; font-weight: 700; cursor: pointer;">💾 Speichern</button>
+        </div>
+    </div>
+</div>
+
 <script>
+    // ---- Update holds for hosts and locations. The server enforces them, this is only the display. ----
+    var currentUpdateHold = { scope: '', target: '' };
+    var liveSiteHolds = null; // site key -> entry, from the live feed
+
+    function getHostUpdateHold(host) {
+        var h = String(host || '').trim().toUpperCase();
+        var c = (typeof globalClientsData !== 'undefined' && Array.isArray(globalClientsData) ? globalClientsData : []).find(function(x) {
+            return String(x.host || '').trim().toUpperCase() === h;
+        });
+        return (c && c.updateHold) || null;
+    }
+    function getActiveUpdateHold(host) {
+        var u = getHostUpdateHold(host);
+        return u && u.held ? u[u.by] : null;
+    }
+    function getSiteUpdateHold(siteKey) {
+        var key = String(siteKey || '').toLowerCase();
+        if (liveSiteHolds && key in liveSiteHolds) return liveSiteHolds[key];
+        var loc = findLocationByKey(siteKey);
+        return (loc && loc.updateHold) || null;
+    }
+    function updateHoldInfo(e) {
+        var en = window.rmmLang === 'en';
+        var until = e.until ? e.until.split('-').reverse().join('.') : '';
+        return (e.mode === 'free' ? (en ? 'Updates allowed: ' : 'Updates freigegeben: ') : (en ? 'Updates on hold: ' : 'Updates gesperrt: ')) + e.reason +
+            (until ? (en ? ', until ' : ', bis ') + until : '') + ' (' + e.setBy + ', ' + e.setAt + ')';
+    }
+    function setHoldButton(btn, held, label, title) {
+        btn.innerText = label;
+        btn.title = title;
+        btn.style.background = held ? '#c2410c' : 'var(--ln-600)';
+    }
+    function applyHostHoldUi(hostItem, u) {
+        var sig = window.rmmLang + JSON.stringify(u);
+        if (hostItem._lastHoldSig === sig) return;
+        hostItem._lastHoldSig = sig;
+        var btn = hostItem.querySelector('.btn-host-hold');
+        if (!btn) {
+            var after = hostItem.querySelector('.btn-host-loc');
+            if (!after) return;
+            btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn-host-hold';
+            btn.style.cssText = 'color:#fff; border:none; padding:3px 10px; border-radius:4px; font-size:0.75rem; font-weight:bold; cursor:pointer;';
+            btn.onclick = function() { openUpdateHoldModal('host', hostItem.id.replace('host_item_', '')); };
+            after.insertAdjacentElement('afterend', btn);
+        }
+        if (u && u.held) setHoldButton(btn, true, u.by === 'site' ? '🔒 Updates gesperrt (Standort)' : '🔒 Updates gesperrt', updateHoldInfo(u[u.by]));
+        else if (u && u.host) setHoldButton(btn, false, '🔓 Updates freigegeben', updateHoldInfo(u.host));
+        else setHoldButton(btn, false, '🔓 Updates sperren', window.rmmLang === 'en' ? 'Hold packages and updates for this host' : 'Pakete und Updates für diesen Host sperren');
+    }
+    function applySiteHoldUi(clients) {
+        var map = {};
+        clients.forEach(function(c) {
+            var key = String(c.siteKey || '').toLowerCase();
+            if (key) map[key] = (c.updateHold && c.updateHold.site) || null;
+        });
+        liveSiteHolds = map;
+        document.querySelectorAll('.location-accordion').forEach(function(acc) {
+            var deps = acc.querySelector('.btn-site-deps');
+            var sk = acc.getAttribute('data-site-key') || '';
+            if (!deps || !findLocationByKey(sk)) return; // unknown networks cannot be held
+            var e = getSiteUpdateHold(sk);
+            var sig = window.rmmLang + sk + JSON.stringify(e);
+            if (acc._lastHoldSig === sig) return;
+            acc._lastHoldSig = sig;
+            var btn = acc.querySelector('.btn-site-hold');
+            if (!btn) {
+                btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'upgrade-btn btn-site-hold';
+                btn.style.cssText = 'padding:3px 8px; font-size:0.72rem;';
+                btn.onclick = function(ev) {
+                    ev.preventDefault(); ev.stopPropagation();
+                    openUpdateHoldModal('site', acc.getAttribute('data-site-key'));
+                };
+                deps.insertAdjacentElement('afterend', btn);
+            }
+            setHoldButton(btn, !!e, e ? '🔒 Updates gesperrt' : '🔓 Updates sperren', e ? updateHoldInfo(e) : (window.rmmLang === 'en' ? 'Hold packages and updates for all hosts of this location' : 'Pakete und Updates für alle Hosts dieses Standorts sperren'));
+        });
+    }
+
+    // Windows agents before 3.3 do not know the hold: kiosk and weekly upgrade would still run
+    function hostsWithOldHoldAgent(scope, target) {
+        return Array.from(document.querySelectorAll('.host-item')).filter(function(el) {
+            if (scope === 'host' ? el.id !== 'host_item_' + target : String(el.getAttribute('data-site-key') || '').toLowerCase() !== target.toLowerCase()) return false;
+            if (el.getAttribute('data-os-family') !== 'windows') return false;
+            var pkg = (hostPackagesMap[el.id.replace('host_item_', '')] || []).find(function(p) { return String(p.id || '').toLowerCase() === 'crmm-agent'; });
+            var v = String((pkg && (pkg.ver || pkg.version)) || '0').split('.').map(Number);
+            return !(v[0] > 3 || (v[0] === 3 && v[1] >= 3));
+        }).map(function(el) { return el.id.replace('host_item_', ''); });
+    }
+
+    function openUpdateHoldModal(scope, target) {
+        var en = window.rmmLang === 'en';
+        var isSite = scope === 'site';
+        var u = isSite ? null : getHostUpdateHold(target);
+        var own = isSite ? getSiteUpdateHold(target) : (u && u.host);
+        var loc = isSite ? findLocationByKey(target) : null;
+        currentUpdateHold = { scope: scope, target: target };
+        document.getElementById('uh-target').innerText = isSite ? ('📍 ' + ((loc && loc.name) || target)) : ('💻 ' + target);
+        var lines = [];
+        if (own) lines.push((isSite ? '' : 'Host: ') + updateHoldInfo(own));
+        if (u && u.site) lines.push((en ? 'Location: ' : 'Standort: ') + updateHoldInfo(u.site));
+        document.getElementById('uh-current').innerText = lines.join('\n') || (en ? 'No hold is set.' : 'Keine Sperre gesetzt.');
+        document.getElementById('uh-mode').innerHTML = isSite
+            ? '<option value="inherit">Nicht gesperrt</option><option value="hold">Gesperrt</option>'
+            : '<option value="inherit">Wie Standort</option><option value="hold">Gesperrt</option><option value="free">Ausdrücklich frei (auch wenn der Standort gesperrt ist)</option>';
+        document.getElementById('uh-mode').value = own ? own.mode : 'hold';
+        document.getElementById('uh-reason').value = own ? own.reason : '';
+        document.getElementById('uh-until').value = own ? own.until : '';
+        document.getElementById('uh-error').style.display = 'none';
+        syncUpdateHoldForm();
+        document.getElementById('update-hold-modal').style.display = 'flex';
+        document.getElementById('uh-reason').focus();
+    }
+    function closeUpdateHoldModal() {
+        document.getElementById('update-hold-modal').style.display = 'none';
+    }
+    function syncUpdateHoldForm() {
+        var mode = document.getElementById('uh-mode').value;
+        document.getElementById('uh-fields').style.display = mode === 'inherit' ? 'none' : 'flex';
+        var warn = document.getElementById('uh-agent-warning');
+        var old = mode === 'hold' ? hostsWithOldHoldAgent(currentUpdateHold.scope, currentUpdateHold.target) : [];
+        warn.style.display = old.length ? 'block' : 'none';
+        if (old.length) {
+            var names = old.slice(0, 8).join(', ') + (old.length > 8 ? ' +' + (old.length - 8) : '');
+            warn.innerText = window.rmmLang === 'en'
+                ? '⚠️ Update crmm-agent to 3.3 before setting the hold, otherwise the kiosk and the upgrade on Fridays still run here: ' + names
+                : '⚠️ Vor dem Sperren crmm-agent auf 3.3 aktualisieren, sonst laufen Kiosk und Freitags-Aktualisierung hier trotzdem: ' + names;
+        }
+    }
+    async function saveUpdateHold() {
+        var btn = document.getElementById('uh-save');
+        var err = document.getElementById('uh-error');
+        err.style.display = 'none';
+        btn.disabled = true;
+        try {
+            var res = await fetch('/register.aspx?update_hold_save=1&t=' + Date.now(), {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    scope: currentUpdateHold.scope,
+                    target: currentUpdateHold.target,
+                    mode: document.getElementById('uh-mode').value,
+                    reason: document.getElementById('uh-reason').value.trim(),
+                    until: document.getElementById('uh-until').value
+                })
+            });
+            var data = await res.json();
+            if (!res.ok || !data || data.status !== 'ok') throw new Error((data && data.message) || ('HTTP ' + res.status));
+            liveSiteHolds = null;
+            applyLiveLocationsState(data, {});
+            renderLocationManagerList();
+            closeUpdateHoldModal();
+            showFleetBanner('✅ Updatesperre gespeichert.');
+            pollLiveDashboard(true);
+        } catch (e) {
+            err.innerText = e.message;
+            err.style.display = 'block';
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
     window.rmmLocationsState = (typeof initialLocationsState === 'object' && initialLocationsState)
         ? initialLocationsState
         : { status: 'ok', locations: [], overrides: {}, hostNotifyEmails: {}, smtpConfig: null, blacklist: [], hostAssignments: {} };
@@ -17810,6 +18032,9 @@ $fullHtml = @"
             var cveSchedBadge = cveDaysNum > 0
                 ? ('<span style="background:rgba(194,65,12,0.24); color:var(--or-300); border:1px solid rgba(249,115,22,0.45); padding:1px 7px; border-radius:6px; font-size:0.72rem; font-weight:700;">🛡️ Auto-CVE: alle ' + cveDaysNum + ' Tg.</span>')
                 : '';
+            var holdBadge = l.updateHold
+                ? ('<span style="background:rgba(249,115,22,0.2); color:var(--or-300); border:1px solid rgba(249,115,22,0.5); padding:1px 7px; border-radius:6px; font-size:0.72rem; font-weight:700;" title="' + escapeHtml(updateHoldInfo(l.updateHold)) + '">🔒 Updates gesperrt</span>')
+                : '';
             var hCnt = typeof l.hostCount === 'number' ? l.hostCount : 0;
 
             return '<div style="background:rgba(var(--rgb-card),0.85); border:1px solid rgba(var(--rgb-line),0.16); border-radius:8px; padding:8px 12px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">' +
@@ -17819,9 +18044,10 @@ $fullHtml = @"
                         '<span style="color:var(--tx-400); font-family:monospace; font-size:0.74rem;">(' + escapeHtml(sk) + ')</span>' +
                         '<span style="background:rgba(var(--rgb-line),0.15); color:var(--tx-300); padding:1px 7px; border-radius:999px; font-size:0.7rem; font-weight:700;">' + hCnt + ' Hosts</span>' +
                     '</div>' +
-                    '<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">' + prefBadge + ipBadge + contBadge + mailBadge + cveSchedBadge + '</div>' +
+                    '<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">' + prefBadge + ipBadge + contBadge + mailBadge + cveSchedBadge + holdBadge + '</div>' +
                 '</div>' +
                 '<div style="display:flex; gap:6px; align-items:center;">' +
+                    '<button type="button" data-sk="' + escapeHtml(sk) + '" onclick="openUpdateHoldModal(\'site\', this.getAttribute(\'data-sk\'))" style="background:rgba(249,115,22,0.14); color:var(--or-300); border:1px solid rgba(249,115,22,0.4); padding:4px 10px; border-radius:6px; font-size:0.74rem; font-weight:700; cursor:pointer;">🔒 Updatesperre</button>' +
                     '<button type="button" data-sk="' + escapeHtml(sk) + '" onclick="openEditLocationByKey(this.getAttribute(\'data-sk\'))" style="background:rgba(0,140,199,0.16); color:#01a0e2; border:1px solid rgba(0,140,199,0.4); padding:4px 10px; border-radius:6px; font-size:0.74rem; font-weight:700; cursor:pointer;">✏️ Bearbeiten</button>' +
                     '<button type="button" data-sk="' + escapeHtml(sk) + '" data-nm="' + escapeHtml(l.name || sk) + '" onclick="deleteLocationEntry(this.getAttribute(\'data-sk\'), this.getAttribute(\'data-nm\'))" style="background:rgba(239,68,68,0.14); color:var(--re-300); border:1px solid rgba(239,68,68,0.38); padding:4px 9px; border-radius:6px; font-size:0.74rem; font-weight:700; cursor:pointer;">🗑️</button>' +
                 '</div>' +
@@ -19376,7 +19602,27 @@ $fullHtml = @"
         'Aktiv': 'Active',
         'Nicht unterstützt': 'Not supported',
         'Manuell': 'Manual',
-        'Keine Ausschlüsse konfiguriert': 'No exclusions configured'
+        'Keine Ausschlüsse konfiguriert': 'No exclusions configured',
+        '🔒 Updatesperre': '🔒 Update hold',
+        '🔒 Updates gesperrt': '🔒 Updates on hold',
+        '🔒 Updates gesperrt (Standort)': '🔒 Updates on hold (location)',
+        '🔓 Updates freigegeben': '🔓 Updates allowed',
+        '🔓 Updates sperren': '🔓 Hold updates',
+        '🔒 Update gesperrt': '🔒 Update on hold',
+        '🔒 Zurückgehalten (Updates gesperrt)': '🔒 Held back (updates on hold)',
+        '🔒 Wöchentliches Auto-Update ausgelassen (Updates gesperrt)': '🔒 Weekly auto-update skipped (updates on hold)',
+        '✅ Updatesperre gespeichert.': '✅ Update hold saved.',
+        'Updates und Pakete': 'Updates and packages',
+        '💾 Speichern': '💾 Save',
+        'Nicht gesperrt': 'No hold',
+        'Gesperrt': 'On hold',
+        'Wie Standort': 'Same as location',
+        'Ausdrücklich frei (auch wenn der Standort gesperrt ist)': 'Always allowed (even if the location is on hold)',
+        'Grund (Pflichtfeld)': 'Reason (required)',
+        'Gilt bis einschließlich (leer = unbegrenzt)': 'Valid through (empty = no limit)',
+        'Gesperrt: Pakete installieren, aktualisieren und entfernen, Windows-, APT- und DSM-Updates, Docker- und Gast-Updates, Pflicht-Pakete, Kiosk und die Aktualisierung am Freitag. Wartende Aufträge werden zurückgehalten.': 'On hold: installing, updating and removing packages, Windows, APT and DSM updates, Docker and guest updates, mandatory packages, the kiosk and the upgrade on Fridays. Waiting jobs are held back.',
+        'Weiter möglich: Inventar, Update-Suche, CVE-Scan, Fernwartung und Neustart.': 'Still possible: inventory, update scan, CVE scan, remote control and restart.',
+        'Nicht betroffen sind Updates, die das Gerät selbst startet (Windows Update, unattended-upgrades, DSM-Automatik).': 'Not affected: updates the device starts itself (Windows Update, unattended-upgrades, DSM automatic updates).'
     };
 
     var rmmAttrDeToEn = {
@@ -19387,6 +19633,8 @@ $fullHtml = @"
         'Flotten-Feed (Live, Updates, Historie, News) ein-/ausblenden': 'Toggle Fleet Feed (Live, Updates, History, News)',
         'Rechten Flotten-Feed ein- oder ausklappen': 'Expand or collapse right-hand Fleet Feed',
         'Flotten-Feed einklappen': 'Collapse Fleet Feed',
+        'z. B. Produktionsserver, Update nur im Wartungsfenster': 'e.g. production server, update only in the maintenance window',
+        'Updates gesperrt': 'Updates on hold',
         'Installiert pswindowsupdate auf allen Online-Hosts nach, auf denen es noch fehlt': 'Installs pswindowsupdate on all online hosts where it is missing',
         'Aktualisiert crmm-agent flottenweit': 'Updates crmm-agent across the fleet',
         'Aktualisiert alle veralteten Pakete flottenweit': 'Updates all outdated packages across the fleet',
@@ -19639,6 +19887,13 @@ $fullHtml = @"
         [/^✅ Aktuell installiert auf (\d+) Gerät\(en\)$/, '✅ Up to date on `$1 device(s)'],
         [/^Lade Historie für (.+)\.\.\.$/, 'Loading history for `$1...'],
         [/^Keine Einträge für den (.+) vorhanden\.$/, 'No entries found for `$1.'],
+        [/^🔒 Updates für (.+) sind über den Standort gesperrt: (.+)$/, '🔒 Updates for `$1 are on hold through the location: `$2'],
+        [/^🔒 Updates für (.+) sind gesperrt: (.+)$/, '🔒 Updates for `$1 are on hold: `$2'],
+        [/^🔒 Updates am Standort '(.+?)' gesperrt: (.+)$/, "🔒 Updates of location '`$1' on hold: `$2"],
+        [/^🔒 Updates am Host gesperrt: (.+)$/, '🔒 Updates of the host on hold: `$1'],
+        [/^🔓 Updates am Host ausdrücklich freigegeben: (.+)$/, '🔓 Updates of the host always allowed: `$1'],
+        [/^🔓 Updatesperre des Standorts '(.+)' aufgehoben$/, "🔓 Update hold of location '`$1' lifted"],
+        [/^🔓 Updatesperre am Host entfernt, es gilt der Standort$/, '🔓 Update hold of the host removed, the location applies'],
         [/^✏️ Standort bearbeiten:\s*(.+)$/, '✏️ Edit Location: `$1'],
         [/^Präfix:\s*(.+)$/, 'Prefix: `$1'],
         [/^Enthält:\s*(.+)$/, 'Contains: `$1'],
@@ -20763,8 +21018,9 @@ $fullHtml = @"
         window._currentHostMissingAutoDeploy = missingHostAutoDeploy;
         window._currentHostObsoletePkgs = obsoletePurgePkgs;
         var totalAutoActionable = patchableCount + missingHostRepoPkgs.length;
+        var cveHold = getActiveUpdateHold(data.host);
         if (patchAllBtn) {
-            patchAllBtn.style.display = totalAutoActionable > 0 ? 'inline-block' : 'none';
+            patchAllBtn.style.display = (totalAutoActionable > 0 && !cveHold) ? 'inline-block' : 'none';
             patchAllBtn.innerText = '⚡ Alle patchbaren Lücken beheben (' + totalAutoActionable + ')';
         }
 
@@ -20776,6 +21032,9 @@ $fullHtml = @"
                 ? ('<button type="button" onclick="queueObsoletePurge(window._currentHostObsoletePkgs)" style="background:rgba(139,92,246,0.2); color:#c4b5fd; border:1px solid rgba(167,139,250,0.5); padding:4px 10px; border-radius:7px; font-size:0.75rem; font-weight:800; cursor:pointer;" title="Entfernt alle Pakete dieses Hosts aus einer älteren Betriebssystem-Version, für die es keine Paketquelle mehr gibt">🧹 OS-Altlasten entfernen (' + obsoletePurgePkgs.length + ' Pakete · ' + obsoleteCveCount + ' CVEs)</button>')
                 : '';
             addAllRepoBtnHtml += purgeAllBtnHtml;
+            if (cveHold) {
+                addAllRepoBtnHtml = '<span style="background:rgba(249,115,22,0.2); color:var(--or-300); border:1px solid rgba(249,115,22,0.5); padding:4px 10px; border-radius:7px; font-size:0.76rem; font-weight:700;">🔒 ' + escapeHtml(updateHoldInfo(cveHold)) + '</span>';
+            }
             sumEl.innerHTML =
                 '<span class="cve-pill-kev" style="padding:4px 10px; border-radius:7px; font-size:0.76rem; font-weight:800; animation:none;">🚨 KEV: ' + (data.kevCount || 0) + '</span>' +
                 '<span class="cve-pill-crit" style="padding:4px 10px; border-radius:7px; font-size:0.76rem; font-weight:800;">🔴 Kritisch: ' + (data.critical || 0) + '</span>' +
@@ -20823,6 +21082,10 @@ $fullHtml = @"
                 } else {
                     actionHtml = '<button type="button" data-mpkg="' + escapeHtml(plan.missingRepoPkg) + '" data-mact="' + safeActAttr + '" onclick="queueHostMissingRepoAndDeploy(this.getAttribute(\'data-mpkg\'), this.getAttribute(\'data-mact\'))" style="background:rgba(249,115,22,0.2); color:var(--or-300); border:1px solid rgba(251,146,60,0.5); padding:4px 9px; border-radius:6px; font-size:0.72rem; font-weight:700; cursor:pointer; white-space:nowrap;" title="Lädt das Paket jetzt im Hintergrund auf dem Server ins Repo und rollt es danach vollautomatisch auf diesen Host aus (+ CVE-Nachscan)">📥⚡ Laden &amp; patchen: ' + escapeHtml(plan.missingRepoPkg) + '</button>';
                 }
+            }
+
+            if (cveHold && actionHtml.indexOf('<button') === 0) {
+                actionHtml = '<span style="color:var(--or-300); font-size:0.73rem; font-weight:700;">🔒 Update gesperrt</span>';
             }
 
             return '<tr>' +
@@ -21291,7 +21554,7 @@ $fullHtml = @"
                                 : '<span class="cve-pill-clean" style="padding:2px 8px; border-radius:5px; font-weight:700;">🛡️ 0 CVE ✓</span>'))));
 
             return '<tr>' +
-                '<td style="font-family:monospace; font-weight:800; color:var(--tx-50);">' + dot + ' ' + (r.isLin ? '🐧 ' : '🪟 ') + escapeHtml(r.host) + '</td>' +
+                '<td style="font-family:monospace; font-weight:800; color:var(--tx-50);">' + dot + ' ' + (r.isLin ? '🐧 ' : '🪟 ') + escapeHtml(r.host) + (getActiveUpdateHold(r.host) ? ' <span title="Updates gesperrt">🔒</span>' : '') + '</td>' +
                 '<td style="color:var(--tx-300);">' + escapeHtml(r.locName) + '</td>' +
                 '<td>' + schedTxt + '</td>' +
                 '<td>' + statusHtml + '</td>' +

@@ -111,6 +111,18 @@ Neustarts und Eingriffe an VMs verfallen absichtlich schnell, damit sie nicht Ta
 - **Mehrere Geräte:** Die Schaltflächen für alle Geräte und für einen Standort treffen nur eingeschaltete Geräte. Im **⚙️ Standort-Generator** gibt es dafür *Auch ausgeschaltete Geräte*.
 - **Auf Dauer:** Pflicht-Software am Standort gilt auch für Geräte, die erst später dazukommen.
 
+### Updates sperren
+
+Für Geräte und Standorte, an denen nichts verändert werden darf: **🔓 Updates sperren** auf der Gerätekarte, am Standort oder in der Standortverwaltung. Ein Grund ist Pflicht, ein Enddatum möglich. Der genannte Tag zählt noch mit.
+
+- **Gerät:** *Wie Standort*, *Gesperrt* oder *Ausdrücklich frei*. Die Einstellung am Gerät geht vor.
+- **Gesperrt sind** Pakete installieren, aktualisieren und entfernen, Windows-, APT- und DSM-Updates, Docker- und Gast-Updates, Pflicht-Software, der Kiosk und die Aktualisierung am Freitag. Auch der Agent selbst wird nicht aktualisiert.
+- **Weiter möglich sind** Inventar, Update-Suche, CVE-Scan, Fernwartung und Neustart.
+- **Wartende Aufträge** werden zurückgehalten und nach dem Aufheben ausgeführt, wenn sie bis dahin nicht verfallen sind. Was schon läuft, wird nicht abgebrochen.
+- **Ausnahmen für einzelne Aufträge gibt es nicht.** Zum Aktualisieren die Sperre aufheben. Setzen und Aufheben stehen mit Name in der Historie.
+- **Nicht betroffen** sind Updates, die das Gerät selbst startet: Windows Update, `unattended-upgrades`, die Automatik von DSM.
+- **Zuerst den Agenten aktualisieren:** Kiosk und Freitags-Aktualisierung beachten die Sperre ab Windows-Agent 3.3. Der Dialog nennt Geräte mit älterem Agenten.
+
 ### Häufige Aufgaben
 
 | Ich möchte … | So geht es |
@@ -123,6 +135,7 @@ Neustarts und Eingriffe an VMs verfallen absichtlich schnell, damit sie nicht Ta
 | Bildschirm eines Geräts sehen | **🖥️ RustDesk** auf der Karte |
 | eine Root-Konsole öffnen | **>_ Terminal** auf der Karte (Linux, Proxmox, Synology) |
 | VMs steuern oder migrieren | **🟧 Proxmox & VMs** auf der Karte des Hosts |
+| Updates auf einem Gerät oder Standort verhindern | **🔓 Updates sperren** auf der Karte oder am Standort |
 | Docker-Stacks aktualisieren | **Docker** auf der Karte. Wichtige Stacks vorher als kritisch markieren oder sperren |
 | ein Gerät einem anderen Standort zuordnen | *Standort* auf der Karte |
 | ein neu aufgesetztes Gerät wieder verbinden | *Standort* auf der Karte → *Secret zurücksetzen*, nach dem nächsten Heartbeat in der Quarantäne neu freigeben |

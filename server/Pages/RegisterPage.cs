@@ -2782,6 +2782,13 @@ VALUES (@sk, @name, @lat, @lon, @pref, @ips, @cont, @now, 'system-seed')", conn,
         lon = 8.541700;
     }
 
+    internal static string ResolveSiteKey(SQLiteConnection conn, string hostName, string clientIp) {
+        string siteKey, locName;
+        double lat, lon;
+        ResolveClientLocationWithKeyConn(conn, hostName, clientIp, "", out siteKey, out locName, out lat, out lon);
+        return siteKey;
+    }
+
     private static void ResolveClientLocation(string hostName, string clientIp, out string locName, out double lat, out double lon) {
         string dummyKey;
         ResolveClientLocationWithKey(hostName, clientIp, "", out dummyKey, out locName, out lat, out lon);
@@ -3445,6 +3452,7 @@ ON CONFLICT(Host) DO UPDATE SET LastNotifiedPwdHash = @hash, LastNotifiedAt = @n
             }
         }
 
+        var holds = UpdateHolds.Load(conn);
         var locList = new List<Dictionary<string, object>>();
         for (int i = 0; i < rules.Count; i++) {
             var rule = rules[i];
@@ -3460,6 +3468,7 @@ ON CONFLICT(Host) DO UPDATE SET LastNotifiedPwdHash = @hash, LastNotifiedAt = @n
                 { "hostContains", rule.HostContainsRaw },
                 { "notifyEmail", rule.NotifyEmail ?? "" },
                 { "cveScanIntervalDays", rule.CveScanIntervalDays },
+                { "updateHold", holds.DescribeSite(rule.SiteKey) },
                 { "hostCount", hCnt }
             });
         }
@@ -4278,6 +4287,7 @@ ON CONFLICT(Host) DO UPDATE SET ScanStatus = 'error', LastError = @err, ScannedA
         double lat, lon;
         ResolveClientLocationWithKeyConn(conn, hostUpper, clientIp, "", out sk, out locName, out lat, out lon);
         if (string.IsNullOrEmpty(sk)) return 0;
+        if (UpdateHolds.Load(conn).Find(hostUpper, sk) != null) return 0;
 
         var bySite = _cachedLocationPoliciesBySite;
         List<LocationPackagePolicyEntry> sitePolicies;
@@ -4537,6 +4547,78 @@ ON CONFLICT(Host) DO UPDATE SET ScanStatus = 'error', LastError = @err, ScannedA
             suffix++;
             candidate = "SITE-" + slugBase + "-" + suffix;
         }
+    }
+
+    /// <summary>Sets or lifts an update hold. Returns the reason if the input is not valid, otherwise null.</summary>
+    private static string SaveUpdateHold(SQLiteConnection conn, Dictionary<string, object> payload, string now, string user) {
+        string scope = GetDictString(payload, "scope").Trim().ToLowerInvariant();
+        string target = GetDictString(payload, "target").Trim();
+        string mode = GetDictString(payload, "mode").Trim().ToLowerInvariant();
+        string until = GetDictString(payload, "until").Trim();
+        // Square brackets separate time and user in the history of a device
+        string reason = Regex.Replace(GetDictString(payload, "reason"), @"[\s\p{Cc}\p{Cf}]+", " ").Replace('[', '(').Replace(']', ')').Trim();
+
+        bool isSite = scope == "site";
+        if (!isSite && scope != "host") return "Ungültiger Bereich.";
+        if (mode != "hold" && mode != "inherit" && (isSite || mode != "free")) return "Ungültiger Modus.";
+
+        string label = target;
+        using (var chk = new SQLiteCommand(isSite ? "SELECT SiteKey, Name FROM Locations WHERE LOWER(SiteKey) = LOWER(@t)" : "SELECT UPPER(Host), UPPER(Host) FROM Clients WHERE UPPER(Host) = UPPER(@t)", conn)) {
+            chk.Parameters.AddWithValue("@t", target);
+            using (var r = chk.ExecuteReader()) {
+                if (!r.Read()) return isSite ? "Standort nicht gefunden." : "Host nicht gefunden.";
+                target = r.GetString(0);
+                label = r.GetString(1);
+            }
+        }
+
+        string historyText;
+        if (mode == "inherit") {
+            using (var del = new SQLiteCommand("DELETE FROM UpdateHolds WHERE Scope = @s AND Target = @t", conn)) {
+                del.Parameters.AddWithValue("@s", scope);
+                del.Parameters.AddWithValue("@t", target);
+                if (del.ExecuteNonQuery() == 0) return null;
+            }
+            historyText = isSite ? "\uD83D\uDD13 Updatesperre des Standorts '" + label + "' aufgehoben" : "\uD83D\uDD13 Updatesperre am Host entfernt, es gilt der Standort";
+        } else {
+            if (reason.Length < 3 || reason.Length > 200) return "Bitte einen Grund angeben (3 bis 200 Zeichen).";
+            if (until.Length > 0) {
+                DateTime day;
+                if (!DateTime.TryParseExact(until, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out day)) return "Ungültiges Ablaufdatum.";
+                if (day < DateTime.Today) return "Das Ablaufdatum liegt in der Vergangenheit.";
+            }
+            using (var up = new SQLiteCommand("INSERT OR REPLACE INTO UpdateHolds (Scope, Target, Mode, Reason, Until, SetAt, SetBy) VALUES (@s, @t, @m, @r, @u, @now, @by)", conn)) {
+                up.Parameters.AddWithValue("@s", scope);
+                up.Parameters.AddWithValue("@t", target);
+                up.Parameters.AddWithValue("@m", mode);
+                up.Parameters.AddWithValue("@r", reason);
+                up.Parameters.AddWithValue("@u", until);
+                up.Parameters.AddWithValue("@now", now);
+                up.Parameters.AddWithValue("@by", user);
+                up.ExecuteNonQuery();
+            }
+            historyText = (mode == "free" ? "\uD83D\uDD13 Updates am Host ausdrücklich freigegeben" : (isSite ? "\uD83D\uDD12 Updates am Standort '" + label + "' gesperrt" : "\uD83D\uDD12 Updates am Host gesperrt"))
+                + ": " + reason + (until.Length > 0 ? " (bis " + UpdateHolds.FormatDate(until) + ")" : "");
+        }
+
+        var affected = new List<string>();
+        if (!isSite) affected.Add(target);
+        else {
+            var all = new List<KeyValuePair<string, string>>();
+            using (var cmd = new SQLiteCommand("SELECT Host, Ip FROM Clients", conn))
+            using (var r = cmd.ExecuteReader()) {
+                while (r.Read()) all.Add(new KeyValuePair<string, string>(r["Host"] as string ?? "", r["Ip"] as string ?? ""));
+            }
+            foreach (var c in all)
+                if (string.Equals(ResolveSiteKey(conn, c.Key, c.Value), target, StringComparison.OrdinalIgnoreCase)) affected.Add(c.Key);
+        }
+        foreach (string h in affected) AppendNotificationHistoryLine(conn, h, historyText, user);
+        ArchiveAuditEntryToDailyFile(System.Web.HttpContext.Current.Server, new Dictionary<string, object> {
+            { "id", "hold_" + Guid.NewGuid().ToString("N").Substring(0, 8) }, { "host", label }, { "packageId", "-" }, { "version", "" },
+            { "action", "updatehold" }, { "status", "completed" }, { "createdAt", now }, { "completedAt", now },
+            { "outputLog", historyText }, { "triggeredBy", user }
+        });
+        return null;
     }
 
     private static void EnsureZabbixSchema(SQLiteConnection conn) {
@@ -5943,6 +6025,7 @@ ON CONFLICT(Host) DO UPDATE SET
             Request.QueryString["locations_save"] == "1" ||
             Request.QueryString["locations_delete"] == "1" ||
             Request.QueryString["host_location"] == "1" ||
+            Request.QueryString["update_hold_save"] == "1" ||
             Request.QueryString["smtp_save"] == "1" ||
             Request.QueryString["smtp_test"] == "1" ||
             Request.QueryString["cve_config_save"] == "1" ||
@@ -6727,6 +6810,11 @@ ON CONFLICT(Host) DO UPDATE SET NotifyEmail = @em, UpdatedAt = @now, UpdatedBy =
                                     migPol.Parameters.AddWithValue("@oldSk", origSk);
                                     migPol.ExecuteNonQuery();
                                 }
+                                using (var migHold = new SQLiteCommand("UPDATE OR REPLACE UpdateHolds SET Target = @newSk WHERE Scope = 'site' AND Target = @oldSk", lmConn, lmTran)) {
+                                    migHold.Parameters.AddWithValue("@newSk", finalSk);
+                                    migHold.Parameters.AddWithValue("@oldSk", origSk);
+                                    migHold.ExecuteNonQuery();
+                                }
                                 using (var delOld = new SQLiteCommand("DELETE FROM Locations WHERE LOWER(SiteKey) = LOWER(@oldSk)", lmConn, lmTran)) {
                                     delOld.Parameters.AddWithValue("@oldSk", origSk);
                                     delOld.ExecuteNonQuery();
@@ -6767,6 +6855,17 @@ ON CONFLICT(SiteKey) DO UPDATE SET
                         return;
                     }
 
+                    if (Request.QueryString["update_hold_save"] == "1") {
+                        string holdError = SaveUpdateHold(lmConn, lmPayload, lmNow, lmUser);
+                        if (holdError != null) {
+                            Response.StatusCode = 400;
+                            Response.Write(js.Serialize(new Dictionary<string, object> { { "status", "error" }, { "message", holdError } }));
+                            return;
+                        }
+                        Response.Write(js.Serialize(BuildLocationsApiResponse(lmConn, 0)));
+                        return;
+                    }
+
                     if (Request.QueryString["locations_delete"] == "1") {
                         string delSk = (Request["siteKey"] ?? GetDictString(lmPayload, "siteKey")).Trim();
                         if (string.IsNullOrEmpty(delSk)) {
@@ -6786,6 +6885,10 @@ ON CONFLICT(SiteKey) DO UPDATE SET
                             using (var d3 = new SQLiteCommand("DELETE FROM LocationPackagePolicies WHERE LOWER(SiteKey) = LOWER(@sk)", lmConn, lmTran)) {
                                 d3.Parameters.AddWithValue("@sk", delSk);
                                 d3.ExecuteNonQuery();
+                            }
+                            using (var d4 = new SQLiteCommand("DELETE FROM UpdateHolds WHERE Scope = 'site' AND Target = @sk", lmConn, lmTran)) {
+                                d4.Parameters.AddWithValue("@sk", delSk);
+                                d4.ExecuteNonQuery();
                             }
                             lmTran.Commit();
                         }
@@ -7317,6 +7420,9 @@ ON CONFLICT(SiteKey, PackageId) DO UPDATE SET
                     int invalidCount = 0;
                     int lastRejectStatus = 400;
                     string lastRejectMessage = "";
+                    int heldCount = 0;
+                    string heldMessage = "";
+                    var holds = UpdateHolds.Load(qConn);
                     string lastJobId = "";
                     string batchNow = DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.InvariantCulture);
 
@@ -7335,6 +7441,16 @@ ON CONFLICT(SiteKey, PackageId) DO UPDATE SET
                                 !Regex.IsMatch(tAct, @"^(?i)(install|upgrade|uninstall|kbinstall)$") ||
                                 (!string.IsNullOrEmpty(tVer) && !Regex.IsMatch(tVer, @"^[a-zA-Z0-9\.\-\+_]{1,64}$"))) {
                                 invalidCount++;
+                                continue;
+                            }
+
+                            string hold = holds.RefuseJob(tHost, tAct, tPkg);
+                            if (hold != null) {
+                                invalidCount++;
+                                heldCount++;
+                                heldMessage = hold;
+                                lastRejectStatus = 403;
+                                lastRejectMessage = heldMessage;
                                 continue;
                             }
 
@@ -7425,7 +7541,9 @@ ON CONFLICT(SiteKey, PackageId) DO UPDATE SET
                         Response.StatusCode = lastRejectStatus >= 400 ? lastRejectStatus : 400;
                         Response.Write(js.Serialize(new Dictionary<string, object> {
                             { "status", "error" },
-                            { "message", !string.IsNullOrEmpty(lastRejectMessage) ? lastRejectMessage : "All job entries were invalid" }
+                            { "message", !string.IsNullOrEmpty(lastRejectMessage) ? lastRejectMessage : "All job entries were invalid" },
+                            { "held", heldCount },
+                            { "heldMessage", heldMessage }
                         }));
                         return;
                     }
@@ -7436,6 +7554,8 @@ ON CONFLICT(SiteKey, PackageId) DO UPDATE SET
                         { "alreadyQueued", dupCount },
                         { "accepted", acceptedTotal },
                         { "invalid", invalidCount },
+                        { "held", heldCount },
+                        { "heldMessage", heldMessage },
                         { "jobId", lastJobId },
                         { "triggeredBy", qActor }
                     }));
@@ -8017,6 +8137,30 @@ ON CONFLICT(AlertKey) DO UPDATE SET
         }
 
         // =========================================================================
+        // Weekly upgrade of the Windows agent asks right before it starts: is this device held? (X-Host-Secret)
+        // =========================================================================
+        if (Request.QueryString["hold_status"] == "1") {
+            if (!HasValidEnrolledClientSecret(Request)) {
+                Response.StatusCode = 401;
+                Response.Write("{\"status\":\"error\",\"message\":\"Unauthorized: Invalid client secret\"}");
+                return;
+            }
+            try {
+                using (var conn = new SQLiteConnection(connStr)) {
+                    conn.Open();
+                    Response.Write(js.Serialize(new Dictionary<string, object> {
+                        { "status", "ok" },
+                        { "updateHold", UpdateHolds.Load(conn).Find(Request.QueryString["host"]) != null ? "1" : "0" }
+                    }));
+                }
+            } catch {
+                Response.StatusCode = 500;
+                Response.Write("{\"status\":\"error\",\"message\":\"Internal server error\"}");
+            }
+            return;
+        }
+
+        // =========================================================================
         // TÜR 1: Live-JSON-Abfrage für das Dashboard (STRENG AUTHELIA-2FA GESCHÜTZT)
         // =========================================================================
         if (Request.QueryString["live"] == "1" || Request.QueryString["get"] == "1") {
@@ -8038,6 +8182,7 @@ ON CONFLICT(AlertKey) DO UPDATE SET
                     var warrantiesByHost = ReadAllHardwareWarranties(conn);
                     var cveSummariesByHost = ReadAllClientCveSummaries(conn);
                     var dockerPoliciesByHost = ReadAllDockerStackPoliciesByHost(conn);
+                    var holds = UpdateHolds.Load(conn);
                     var recentActiveHosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     DateTime nowLocal = DateTime.Now;
 
@@ -8114,6 +8259,7 @@ ON CONFLICT(AlertKey) DO UPDATE SET
                                 Dictionary<string, object> cveDto;
                                 cveSummariesByHost.TryGetValue(rowHost, out cveDto);
                                 c["cve"] = cveDto;
+                                c["updateHold"] = holds.Describe(rowHost, normSiteKey);
 
                                 Dictionary<string, Dictionary<string, object>> dkPolDto;
                                 if (dockerPoliciesByHost.TryGetValue(rowHost, out dkPolDto) && dkPolDto != null && dkPolDto.Count > 0) {
@@ -8656,6 +8802,7 @@ ON CONFLICT(AlertKey) DO UPDATE SET
         try {
             bool isApprovedClient = true;
             string activeKioskSpecForClient = "";
+            string updateHoldForClient = "";
             using (var conn = new SQLiteConnection(connStr)) {
                 conn.Open();
                 EnsureSecurityMigration(conn);
@@ -9111,6 +9258,8 @@ ON CONFLICT(AlertKey) DO UPDATE SET
 
                 if (isApprovedClient) {
                     activeKioskSpecForClient = GetActiveKioskAuthSpec(conn);
+                    // Without an answer the agent keeps the last known state
+                    try { updateHoldForClient = UpdateHolds.Load(conn).Find(hostName) != null ? "1" : "0"; } catch {}
                     MaybeEnqueueScheduledCveScan(conn, hostName, clientIp);
                     MaybeEnqueueLocationPackagePolicies(conn, hostName, clientIp, effectiveSysJsonForPolicy, incomingPackages);
 
@@ -9146,6 +9295,7 @@ ON CONFLICT(AlertKey) DO UPDATE SET
             if (isApprovedClient && !string.IsNullOrEmpty(activeKioskSpecForClient)) {
                 responseObj["kioskAuth"] = activeKioskSpecForClient;
             }
+            if (updateHoldForClient.Length > 0) responseObj["updateHold"] = updateHoldForClient;
             Response.Write(js.Serialize(responseObj));
         } catch (Exception) {
             Response.StatusCode = 500;

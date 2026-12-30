@@ -11,6 +11,7 @@ import {
   ChevronRight,
 } from 'lucide-react'
 import { withBase, apiFetch } from '../api'
+import { LANG, tr, withLang } from '../i18n'
 
 interface HandbookResponse {
   title: string
@@ -153,7 +154,7 @@ function renderBlocks(
               className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-slate-300 hover:bg-slate-800 hover:text-white"
             >
               {copiedKey === blockKey ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
-              <span>{copiedKey === blockKey ? 'Kopiert' : 'Kopieren'}</span>
+              <span>{copiedKey === blockKey ? tr('Kopiert') : tr('Kopieren')}</span>
             </button>
           </div>
           <pre className="overflow-x-auto p-3.5 font-mono text-xs leading-relaxed text-slate-200">{codeText}</pre>
@@ -309,9 +310,9 @@ export function HandbookPage() {
   const [copiedKey, setCopiedKey] = useState('')
 
   useEffect(() => {
-    apiFetch<HandbookResponse>('/api/v1/handbook')
+    apiFetch<HandbookResponse>(withLang('/api/v1/handbook'))
       .then(setData)
-      .catch((e: any) => setErr(e.message || 'Handbuch konnte nicht geladen werden'))
+      .catch((e: any) => setErr(e.message || tr('Handbuch konnte nicht geladen werden')))
   }, [])
 
   const copyCode = (key: string, val: string) => {
@@ -337,15 +338,15 @@ export function HandbookPage() {
     return (
       <div className="card space-y-3">
         <p className="text-sm text-red-400">{err}</p>
-        <a href={withBase('/api/v1/handbook/download')} className="btn-secondary inline-flex">
-          <Download className="h-4 w-4" /> Handbuch direkt herunterladen
+        <a href={withBase(withLang('/api/v1/handbook/download'))} className="btn-secondary inline-flex">
+          <Download className="h-4 w-4" /> {tr('Handbuch direkt herunterladen')}
         </a>
       </div>
     )
   }
 
   if (!data) {
-    return <div className="text-sm text-slate-400">Lade Benutzer- & Sicherheitshandbuch...</div>
+    return <div className="text-sm text-slate-400">{tr('Lade Benutzer- & Sicherheitshandbuch...')}</div>
   }
 
   return (
@@ -360,26 +361,26 @@ export function HandbookPage() {
             <div>
               <h1 className="text-xl font-bold text-white">{data.title}</h1>
               <p className="mt-1 text-sm text-slate-300">
-                Ablauf, Einrichtung, Zielsysteme, Rollen und Sicherheit
+                {tr('Ablauf, Einrichtung, Zielsysteme, Rollen und Sicherheit')}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap gap-2 print:hidden">
             <a
-              href={withBase(data.download_url || '/api/v1/handbook/download')}
+              href={withBase(withLang(data.download_url || '/api/v1/handbook/download'))}
               className="btn-primary text-xs"
-              title="Handbuch als Markdown-Datei (.md) speichern"
+              title={tr('Handbuch als Markdown-Datei (.md) speichern')}
             >
-              <Download className="h-4 w-4" /> Handbuch (.md) herunterladen
+              <Download className="h-4 w-4" /> {tr('Handbuch (.md) herunterladen')}
             </a>
             <button
               type="button"
               onClick={() => window.print()}
               className="btn-secondary text-xs"
-              title="Über den Browser-Druckdialog als PDF speichern oder ausdrucken"
+              title={tr('Über den Browser-Druckdialog als PDF speichern oder ausdrucken')}
             >
-              <Printer className="h-4 w-4" /> Drucken / PDF
+              <Printer className="h-4 w-4" /> {tr('Drucken / PDF')}
             </button>
           </div>
         </div>
@@ -397,7 +398,7 @@ export function HandbookPage() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Im Handbuch filtern (z. B. Token, Agent, Rolle, Rollback)..."
+            placeholder={tr('Im Handbuch filtern (z. B. Token, Agent, Rolle, Rollback)...')}
             className="input pl-10 text-sm"
           />
         </div>
@@ -407,7 +408,7 @@ export function HandbookPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-9">
           {filteredChapters.map((ch, idx) => {
-            const isSecurity = ch.title.toLowerCase().includes('sicherheit')
+            const isSecurity = ch.title.toLowerCase().includes(LANG === 'de' ? 'sicherheit' : 'security')
             const isTray = ch.title.toLowerCase().includes('tray')
             return (
               <section
@@ -440,7 +441,7 @@ export function HandbookPage() {
 
           {filteredChapters.length === 0 && (
             <div className="card py-10 text-center text-sm text-slate-400">
-              Kein Kapitel enthält den Suchbegriff „{query}“.
+              {tr('Kein Kapitel enthält den Suchbegriff „')}{query}“.
             </div>
           )}
         </div>
@@ -449,7 +450,7 @@ export function HandbookPage() {
         <aside className="lg:col-span-3 print:hidden">
           <div className="card sticky top-6 space-y-2.5 p-4">
             <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Kapitel-Übersicht
+              {tr('Kapitel-Übersicht')}
             </div>
             <nav className="space-y-1">
               {parsed.chapters.map((ch) => (
@@ -469,10 +470,10 @@ export function HandbookPage() {
             </nav>
             <div className="border-t border-slate-800 pt-2.5">
               <a
-                href={withBase(data.download_url || '/api/v1/handbook/download')}
+                href={withBase(withLang(data.download_url || '/api/v1/handbook/download'))}
                 className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-800/80 px-3 py-2 text-xs font-medium text-brand-200 hover:bg-slate-800"
               >
-                <Download className="h-3.5 w-3.5" /> Als .md herunterladen
+                <Download className="h-3.5 w-3.5" /> {tr('Als .md herunterladen')}
               </a>
             </div>
           </div>

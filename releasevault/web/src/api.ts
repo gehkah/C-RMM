@@ -1,3 +1,4 @@
+import { tr, tMsg } from './i18n'
 export type Role = 'none' | 'viewer' | 'editor' | 'releaser' | 'admin'
 
 export const ROLE_RANK: Record<Role, number> = {
@@ -9,10 +10,10 @@ export const ROLE_RANK: Record<Role, number> = {
 }
 
 export const ROLE_LABELS: Record<Role, string> = {
-  none: 'Kein Zugriff',
-  viewer: 'Nur Lesen (Viewer)',
-  editor: 'Schreiben (Editor)',
-  releaser: 'Veröffentlichen (Releaser)',
+  none: tr('Kein Zugriff'),
+  viewer: tr('Nur Lesen (Viewer)'),
+  editor: tr('Schreiben (Editor)'),
+  releaser: tr('Veröffentlichen (Releaser)'),
   admin: 'Administrator',
 }
 
@@ -334,7 +335,7 @@ export async function apiFetch<T = any>(url: string, init?: RequestInit): Promis
     data = { error: text }
   }
   if (!resp.ok) {
-    throw new Error(data?.error || `HTTP ${resp.status}`)
+    throw new Error(tMsg(data?.error) || `HTTP ${resp.status}`)
   }
   return data as T
 }
@@ -342,7 +343,7 @@ export async function apiFetch<T = any>(url: string, init?: RequestInit): Promis
 export function fmtDate(iso?: string): string {
   if (!iso) return '–'
   const d = new Date(iso)
-  return d.toLocaleString('de-DE', {
+  return d.toLocaleString(tr('de-DE'), {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',

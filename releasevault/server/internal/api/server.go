@@ -298,26 +298,31 @@ func (s *Server) reconcilePostBootDeployments(bootTime time.Time) {
 
 // --- Downloads, Handbook & SPA ---
 
-func (s *Server) resolveHandbookPath() string {
+// germanWanted reports whether the web interface asked for the German version of a text.
+func germanWanted(r *http.Request) bool {
+	return r.URL.Query().Get("lang") == "de"
+}
+
+func (s *Server) resolveHandbookPath(german bool) (path, name string) {
+	name = "Vault-Handbook.md"
+	if german {
+		name = "Vault-Handbuch.md"
+	}
 	candidates := []string{}
 	if s.Config.DownloadsDir != "" {
-		candidates = append(candidates, filepath.Join(s.Config.DownloadsDir, "Vault-Handbuch.md"))
+		candidates = append(candidates, filepath.Join(s.Config.DownloadsDir, name))
 	}
-	candidates = append(candidates,
-		"./HANDBUCH_BETRIEB_UND_ROLLOUT.md",
-		"/app/downloads/Vault-Handbuch.md",
-		"/app/HANDBUCH_BETRIEB_UND_ROLLOUT.md",
-	)
+	candidates = append(candidates, "/app/downloads/"+name)
 	for _, p := range candidates {
 		if info, err := os.Stat(p); err == nil && !info.IsDir() {
-			return p
+			return p, name
 		}
 	}
-	return ""
+	return "", name
 }
 
 func (s *Server) handleGetHandbook(w http.ResponseWriter, r *http.Request) {
-	hbPath := s.resolveHandbookPath()
+	hbPath, _ := s.resolveHandbookPath(germanWanted(r))
 	if hbPath == "" {
 		writeError(w, http.StatusNotFound, "Handbuch-Datei auf dem Server nicht gefunden")
 		return
@@ -332,8 +337,12 @@ func (s *Server) handleGetHandbook(w http.ResponseWriter, r *http.Request) {
 	if info != nil {
 		updatedAt = info.ModTime().UTC().Format(time.RFC3339)
 	}
+	title := "User, security & operations handbook"
+	if germanWanted(r) {
+		title = "Benutzer-, Sicherheits- & Betriebshandbuch"
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"title":        brand.Name() + " – Benutzer-, Sicherheits- & Betriebshandbuch",
+		"title":        brand.Name() + " – " + title,
 		"markdown":     string(raw),
 		"updated_at":   updatedAt,
 		"download_url": "/api/v1/handbook/download",
@@ -341,13 +350,13 @@ func (s *Server) handleGetHandbook(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDownloadHandbook(w http.ResponseWriter, r *http.Request) {
-	hbPath := s.resolveHandbookPath()
+	hbPath, name := s.resolveHandbookPath(germanWanted(r))
 	if hbPath == "" {
 		writeError(w, http.StatusNotFound, "Handbuch-Datei auf dem Server nicht gefunden")
 		return
 	}
 	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
-	w.Header().Set("Content-Disposition", `attachment; filename="Vault-Handbuch.md"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
 	http.ServeFile(w, r, hbPath)
 }
 

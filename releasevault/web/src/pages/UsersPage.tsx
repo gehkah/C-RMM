@@ -3,6 +3,7 @@ import { Users, KeyRound, Mail, Package, Send, Plus, Trash2, Shield, Edit2, Copy
 import { apiFetch, APIToken, ChocoRepoSettings, fmtDate, Project, Role, SMTPSettings, User } from '../api'
 import { RoleBadge } from '../components/Badges'
 import { APP_NAME } from '../brand'
+import { tr, tMsg } from '../i18n'
 
 export function UsersPage() {
   const [tab, setTab] = useState<'users' | 'tokens' | 'smtp' | 'choco'>('users')
@@ -167,7 +168,7 @@ export function UsersPage() {
   }
 
   const deleteUser = async (u: User) => {
-    if (!confirm(`Benutzer "${u.username}" dauerhaft löschen?`)) return
+    if (!confirm(tr`Benutzer "${u.username}" dauerhaft löschen?`)) return
     try {
       await apiFetch(`/api/v1/users/${u.id}`, { method: 'DELETE' })
       load()
@@ -197,7 +198,7 @@ export function UsersPage() {
       }),
     })
     setPermUser(null)
-    setOkMsg(`Projekt-Berechtigungen für @${permUser.username} gespeichert.`)
+    setOkMsg(tr`Projekt-Berechtigungen für @${permUser.username} gespeichert.`)
     load()
   }
 
@@ -223,7 +224,7 @@ export function UsersPage() {
   }
 
   const deleteToken = async (id: string) => {
-    if (!confirm('API-Token sofort widerrufen?')) return
+    if (!confirm(tr('API-Token sofort widerrufen?'))) return
     await apiFetch(`/api/v1/tokens/${id}`, { method: 'DELETE' })
     load()
   }
@@ -246,7 +247,7 @@ export function UsersPage() {
       setSmtp(res.smtp)
       setSmtpPassword('')
       setSmtpClearPassword(false)
-      setOkMsg('SMTP- & Benachrichtigungs-Einstellungen wurden verschlüsselt gespeichert.')
+      setOkMsg(tr('SMTP- & Benachrichtigungs-Einstellungen wurden verschlüsselt gespeichert.'))
     } catch (e: any) {
       setErr(e.message)
     } finally {
@@ -263,7 +264,7 @@ export function UsersPage() {
         method: 'POST',
         body: JSON.stringify({ to_email: testEmail }),
       })
-      setOkMsg(`Test-E-Mail erfolgreich an ${res.to} zugestellt!`)
+      setOkMsg(tr`Test-E-Mail erfolgreich an ${res.to} zugestellt!`)
     } catch (e: any) {
       setErr(e.message)
     } finally {
@@ -280,7 +281,7 @@ export function UsersPage() {
         method: 'POST',
         body: JSON.stringify({}),
       })
-      setOkMsg(res.message)
+      setOkMsg(tMsg(res.message))
       await load()
     } catch (e: any) {
       setErr(e.message)
@@ -307,7 +308,7 @@ export function UsersPage() {
       setChoco(res.choco)
       setChocoApiKey('')
       setChocoClearKey(false)
-      setOkMsg('Chocolatey-Repository & API-Key wurden AES-256-GCM-verschlüsselt gespeichert.')
+      setOkMsg(tr('Chocolatey-Repository & API-Key wurden AES-256-GCM-verschlüsselt gespeichert.'))
     } catch (e: any) {
       setErr(e.message)
     } finally {
@@ -328,7 +329,7 @@ export function UsersPage() {
           insecure_skip_verify: choco.insecure_skip_verify,
         }),
       })
-      setOkMsg(res.message)
+      setOkMsg(tMsg(res.message))
     } catch (e: any) {
       setErr(e.message)
     } finally {
@@ -340,23 +341,23 @@ export function UsersPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white">Benutzer, API-Tokens & System-Anbindungen</h1>
+          <h1 className="text-2xl font-bold text-white">{tr('Benutzer, API-Tokens & System-Anbindungen')}</h1>
           <p className="text-sm text-slate-400">
-            Steuere Team-Berechtigungen, API-Tokens, SMTP-Benachrichtigungen sowie die Chocolatey-Repository-Anbindung.
+            {tr('Steuere Team-Berechtigungen, API-Tokens, SMTP-Benachrichtigungen sowie die Chocolatey-Repository-Anbindung.')}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button onClick={() => setTab('users')} className={tab === 'users' ? 'btn-primary' : 'btn-secondary'}>
-            <Users className="h-4 w-4" /> Benutzer ({users.length})
+            <Users className="h-4 w-4" /> {tr('Benutzer (')}{users.length})
           </button>
           <button onClick={() => setTab('tokens')} className={tab === 'tokens' ? 'btn-primary' : 'btn-secondary'}>
-            <KeyRound className="h-4 w-4" /> KI- & API-Tokens ({tokens.length})
+            <KeyRound className="h-4 w-4" /> {tr('KI- & API-Tokens (')}{tokens.length})
           </button>
           <button onClick={() => setTab('smtp')} className={tab === 'smtp' ? 'btn-primary' : 'btn-secondary'}>
-            <Mail className="h-4 w-4" /> E-Mail / SMTP {smtp.enabled ? '• Aktiv' : ''}
+            <Mail className="h-4 w-4" /> {tr('E-Mail / SMTP')} {smtp.enabled ? tr('• Aktiv') : ''}
           </button>
           <button onClick={() => setTab('choco')} className={tab === 'choco' ? 'btn-primary' : 'btn-secondary'}>
-            <Package className="h-4 w-4" /> Chocolatey Repo {choco.enabled ? '• Aktiv' : ''}
+            <Package className="h-4 w-4" /> {tr('Chocolatey Repo')} {choco.enabled ? tr('• Aktiv') : ''}
           </button>
         </div>
       </div>
@@ -383,19 +384,19 @@ export function UsersPage() {
         <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
           <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-3 text-xs">
             <RoleBadge role="viewer" />
-            <p className="mt-2 text-slate-400">Darf Projekte, Historie, Diffs einsehen & den Workspace (.zip) herunterladen.</p>
+            <p className="mt-2 text-slate-400">{tr('Darf Projekte, Historie, Diffs einsehen & den Workspace (.zip) herunterladen.')}</p>
           </div>
           <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-3 text-xs">
             <RoleBadge role="editor" />
-            <p className="mt-2 text-slate-400">Darf zusätzlich per CLI / Web-UI Entwürfe hochladen & Change-Notizen pflegen.</p>
+            <p className="mt-2 text-slate-400">{tr('Darf zusätzlich per CLI / Web-UI Entwürfe hochladen & Change-Notizen pflegen.')}</p>
           </div>
           <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-3 text-xs">
             <RoleBadge role="releaser" />
-            <p className="mt-2 text-slate-400">Darf zusätzlich Ziele konfigurieren, per „Commit“ veröffentlichen & 1-Klick-Restores auslösen.</p>
+            <p className="mt-2 text-slate-400">{tr('Darf zusätzlich Ziele konfigurieren, per „Commit“ veröffentlichen & 1-Klick-Restores auslösen.')}</p>
           </div>
           <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-3 text-xs">
             <RoleBadge role="admin" />
-            <p className="mt-2 text-slate-400">Vollzugriff inkl. Benutzerverwaltung, Projekt-Rechte, Agents, SMTP & Audit-Log.</p>
+            <p className="mt-2 text-slate-400">{tr('Vollzugriff inkl. Benutzerverwaltung, Projekt-Rechte, Agents, SMTP & Audit-Log.')}</p>
           </div>
         </div>
       )}
@@ -403,9 +404,9 @@ export function UsersPage() {
       {tab === 'users' && (
         <div className="card space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-semibold text-white">Benutzerkonten</h2>
+            <h2 className="font-semibold text-white">{tr('Benutzerkonten')}</h2>
             <button onClick={openCreateUser} className="btn-primary">
-              <Plus className="h-4 w-4" /> Benutzer anlegen
+              <Plus className="h-4 w-4" /> {tr('Benutzer anlegen')}
             </button>
           </div>
 
@@ -413,12 +414,12 @@ export function UsersPage() {
             <table className="w-full text-left text-sm">
               <thead className="border-b border-slate-800 text-xs uppercase text-slate-400">
                 <tr>
-                  <th className="py-2 pr-3">Benutzer</th>
-                  <th className="py-2 pr-3">Globale Rolle</th>
-                  <th className="py-2 pr-3">Projektzugriff</th>
+                  <th className="py-2 pr-3">{tr('Benutzer')}</th>
+                  <th className="py-2 pr-3">{tr('Globale Rolle')}</th>
+                  <th className="py-2 pr-3">{tr('Projektzugriff')}</th>
                   <th className="py-2 pr-3">Status</th>
-                  <th className="py-2 pr-3">Letzter Login</th>
-                  <th className="py-2 text-right">Aktionen</th>
+                  <th className="py-2 pr-3">{tr('Letzter Login')}</th>
+                  <th className="py-2 text-right">{tr('Aktionen')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/70">
@@ -427,7 +428,7 @@ export function UsersPage() {
                     <td className="py-3 pr-3">
                       <div className="font-medium text-white">{u.display_name || u.username}</div>
                       <div className="font-mono text-xs text-slate-400">
-                        @{u.username} {u.email ? `• ${u.email}` : '• (keine E-Mail hinterlegt)'}
+                        @{u.username} {u.email ? `• ${u.email}` : tr('• (keine E-Mail hinterlegt)')}
                       </div>
                     </td>
                     <td className="py-3 pr-3">
@@ -435,16 +436,16 @@ export function UsersPage() {
                     </td>
                     <td className="py-3 pr-3 text-xs text-slate-300">
                       {u.role === 'admin'
-                        ? 'Alle Projekte (Admin)'
+                        ? tr('Alle Projekte (Admin)')
                         : u.restrict_to_assigned_projects
-                          ? 'Nur zugewiesene Projekte'
-                          : 'Alle Projekte (+ Overrides)'}
+                          ? tr('Nur zugewiesene Projekte')
+                          : tr('Alle Projekte (+ Overrides)')}
                     </td>
                     <td className="py-3 pr-3">
                       {u.is_active ? (
-                        <span className="text-xs font-medium text-emerald-400">Aktiv</span>
+                        <span className="text-xs font-medium text-emerald-400">{tr('Aktiv')}</span>
                       ) : (
-                        <span className="text-xs font-medium text-red-400">Deaktiviert</span>
+                        <span className="text-xs font-medium text-red-400">{tr('Deaktiviert')}</span>
                       )}
                     </td>
                     <td className="py-3 pr-3 text-xs text-slate-400">{fmtDate(u.last_login_at)}</td>
@@ -454,15 +455,15 @@ export function UsersPage() {
                           <button
                             onClick={() => openPermissions(u)}
                             className="btn-secondary px-2.5 py-1 text-xs"
-                            title="Projekt-Berechtigungen anpassen"
+                            title={tr('Projekt-Berechtigungen anpassen')}
                           >
-                            <Shield className="h-3.5 w-3.5" /> Projekte freigeben
+                            <Shield className="h-3.5 w-3.5" /> {tr('Projekte freigeben')}
                           </button>
                         )}
-                        <button onClick={() => openEditUser(u)} className="btn-secondary px-2 py-1 text-xs" title="Bearbeiten">
+                        <button onClick={() => openEditUser(u)} className="btn-secondary px-2 py-1 text-xs" title={tr('Bearbeiten')}>
                           <Edit2 className="h-3.5 w-3.5" />
                         </button>
-                        <button onClick={() => deleteUser(u)} className="btn-danger px-2 py-1 text-xs" title="Löschen">
+                        <button onClick={() => deleteUser(u)} className="btn-danger px-2 py-1 text-xs" title={tr('Löschen')}>
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
@@ -478,23 +479,23 @@ export function UsersPage() {
       {tab === 'tokens' && (
         <div className="space-y-4">
           <form onSubmit={createToken} className="card space-y-3">
-            <h2 className="font-semibold text-white">Neues API-Token erstellen (z. B. für den KI-Assistenten eines Teammitglieds)</h2>
+            <h2 className="font-semibold text-white">{tr('Neues API-Token erstellen (z. B. für den KI-Assistenten eines Teammitglieds)')}</h2>
             <p className="text-xs text-slate-400">
-              Tipp für Kollegen mit KI-Assistent: Rolle <strong>Schreiben (Editor)</strong> + optional Projekt-Scope wählen – so kann die KI des Kollegen den Projektstand ziehen und Entwürfe einreichen, aber niemals ohne deinen „Commit“ live schalten!
+              {tr('Tipp für Kollegen mit KI-Assistent: Rolle')} <strong>{tr('Schreiben (Editor)')}</strong> {tr('+ optional Projekt-Scope wählen – so kann die KI des Kollegen den Projektstand ziehen und Entwürfe einreichen, aber niemals ohne deinen „Commit“ live schalten!')}
             </p>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-              <input className="input" value={tName} onChange={(e) => setTName(e.target.value)} placeholder="Name (z. B. Laptop Büro)" required />
+              <input className="input" value={tName} onChange={(e) => setTName(e.target.value)} placeholder={tr('Name (z. B. Laptop Büro)')} required />
               <select className="input" value={tRole} onChange={(e) => setTRole(e.target.value as Role)}>
-                <option value="viewer">Nur Lesen / Pull (viewer)</option>
-                <option value="editor">Schreiben / KI-Entwürfe (editor)</option>
-                <option value="releaser">Veröffentlichen (releaser)</option>
+                <option value="viewer">{tr('Nur Lesen / Pull (viewer)')}</option>
+                <option value="editor">{tr('Schreiben / KI-Entwürfe (editor)')}</option>
+                <option value="releaser">{tr('Veröffentlichen (releaser)')}</option>
                 <option value="admin">Administrator (admin)</option>
               </select>
               <select className="input" value={tProjectId} onChange={(e) => setTProjectId(e.target.value)}>
-                <option value="">Alle Projekte</option>
+                <option value="">{tr('Alle Projekte')}</option>
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
-                    Nur Projekt: {p.name}
+                    {tr('Nur Projekt:')} {p.name}
                   </option>
                 ))}
               </select>
@@ -505,10 +506,10 @@ export function UsersPage() {
                   value={tDays}
                   onChange={(e) => setTDays(Number(e.target.value))}
                   min={0}
-                  title="Gültigkeit in Tagen (0 = unbegrenzt)"
+                  title={tr('Gültigkeit in Tagen (0 = unbegrenzt)')}
                 />
                 <button type="submit" className="btn-primary flex-1">
-                  <Plus className="h-4 w-4" /> Erstellen
+                  <Plus className="h-4 w-4" /> {tr('Erstellen')}
                 </button>
               </div>
             </div>
@@ -517,9 +518,9 @@ export function UsersPage() {
           {createdToken && (
             <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/30 p-4">
               <div className="mb-2 flex items-center justify-between text-sm font-semibold text-emerald-300">
-                <span>Neues API-Token (bitte jetzt kopieren – wird nur einmal angezeigt!):</span>
+                <span>{tr('Neues API-Token (bitte jetzt kopieren – wird nur einmal angezeigt!):')}</span>
                 <button onClick={() => setCreatedToken('')} className="text-xs text-slate-400 hover:text-white">
-                  Schließen
+                  {tr('Schließen')}
                 </button>
               </div>
               <div className="flex items-center gap-2 rounded-lg bg-slate-950 px-3 py-2 font-mono text-xs text-emerald-300">
@@ -544,10 +545,10 @@ export function UsersPage() {
                 <tr>
                   <th className="py-2 pr-3">Name</th>
                   <th className="py-2 pr-3">Prefix</th>
-                  <th className="py-2 pr-3">Rolle</th>
-                  <th className="py-2 pr-3">Projekt-Scope</th>
-                  <th className="py-2 pr-3">Zuletzt genutzt</th>
-                  <th className="py-2 text-right">Aktion</th>
+                  <th className="py-2 pr-3">{tr('Rolle')}</th>
+                  <th className="py-2 pr-3">{tr('Projekt-Scope')}</th>
+                  <th className="py-2 pr-3">{tr('Zuletzt genutzt')}</th>
+                  <th className="py-2 text-right">{tr('Aktion')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/70">
@@ -558,7 +559,7 @@ export function UsersPage() {
                     <td className="py-3 pr-3">
                       <RoleBadge role={t.role} />
                     </td>
-                    <td className="py-3 pr-3 text-xs text-slate-300">{t.project_slug || 'Alle Projekte'}</td>
+                    <td className="py-3 pr-3 text-xs text-slate-300">{t.project_slug || tr('Alle Projekte')}</td>
                     <td className="py-3 pr-3 text-xs text-slate-400">{fmtDate(t.last_used_at)}</td>
                     <td className="py-3 text-right">
                       <button onClick={() => deleteToken(t.id)} className="btn-danger px-2 py-1 text-xs">
@@ -570,7 +571,7 @@ export function UsersPage() {
                 {tokens.length === 0 && (
                   <tr>
                     <td colSpan={6} className="py-8 text-center text-slate-400">
-                      Noch keine API-Tokens erstellt.
+                      {tr('Noch keine API-Tokens erstellt.')}
                     </td>
                   </tr>
                 )}
@@ -585,9 +586,9 @@ export function UsersPage() {
           <form onSubmit={saveSmtpSettings} className="card space-y-4 lg:col-span-8">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <div>
-                <h2 className="font-semibold text-white">SMTP-Server & Automatische E-Mail-Benachrichtigungen</h2>
+                <h2 className="font-semibold text-white">{tr('SMTP-Server & Automatische E-Mail-Benachrichtigungen')}</h2>
                 <p className="text-xs text-slate-400">
-                  Unterstützt externe Mailserver (STARTTLS 587 / SMTPS 465) ebenso wie interne Relays (Port 25 ohne Auth). Das Passwort wird per AES-256-GCM verschlüsselt gespeichert.
+                  {tr('Unterstützt externe Mailserver (STARTTLS 587 / SMTPS 465) ebenso wie interne Relays (Port 25 ohne Auth). Das Passwort wird per AES-256-GCM verschlüsselt gespeichert.')}
                 </p>
               </div>
               <label className="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-semibold text-white">
@@ -596,18 +597,18 @@ export function UsersPage() {
                   checked={smtp.enabled}
                   onChange={(e) => setSmtp({ ...smtp, enabled: e.target.checked })}
                 />
-                Mailversand aktiv
+                {tr('Mailversand aktiv')}
               </label>
             </div>
 
             <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
               <div className="md:col-span-2">
-                <label className="mb-1 block text-xs text-slate-300">SMTP-Host / Relay *</label>
+                <label className="mb-1 block text-xs text-slate-300">{tr('SMTP-Host / Relay *')}</label>
                 <input
                   className="input font-mono"
                   value={smtp.host}
                   onChange={(e) => setSmtp({ ...smtp, host: e.target.value })}
-                  placeholder="z. B. smtp.example.com"
+                  placeholder={tr('z. B. smtp.example.com')}
                 />
               </div>
               <div>
@@ -623,15 +624,15 @@ export function UsersPage() {
 
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs text-slate-300">Verschlüsselungsmodus</label>
+                <label className="mb-1 block text-xs text-slate-300">{tr('Verschlüsselungsmodus')}</label>
                 <select
                   className="input"
                   value={smtp.tls_mode}
                   onChange={(e) => setSmtp({ ...smtp, tls_mode: e.target.value as any })}
                 >
-                  <option value="starttls">STARTTLS (Port 587 / 25 – Standard)</option>
-                  <option value="tls">Implizites TLS / SMTPS (Port 465)</option>
-                  <option value="none">Kein TLS (Port 25 – internes LAN-Relay)</option>
+                  <option value="starttls">{tr('STARTTLS (Port 587 / 25 – Standard)')}</option>
+                  <option value="tls">{tr('Implizites TLS / SMTPS (Port 465)')}</option>
+                  <option value="none">{tr('Kein TLS (Port 25 – internes LAN-Relay)')}</option>
                 </select>
               </div>
               <div className="flex flex-col justify-end pb-2">
@@ -641,11 +642,11 @@ export function UsersPage() {
                     checked={smtp.insecure_skip_verify}
                     onChange={(e) => setSmtp({ ...smtp, insecure_skip_verify: e.target.checked })}
                   />
-                  Selbstsigniertes / internes TLS-Zertifikat akzeptieren
+                  {tr('Selbstsigniertes / internes TLS-Zertifikat akzeptieren')}
                 </label>
                 {smtp.insecure_skip_verify && (
                   <p className="mt-1 text-[11px] text-orange-300">
-                    ⚠ Warnung: TLS-Zertifikatsprüfung deaktiviert – bevorzugt eigene Root-CA verwenden.
+                    {tr('⚠ Warnung: TLS-Zertifikatsprüfung deaktiviert – bevorzugt eigene Root-CA verwenden.')}
                   </p>
                 )}
               </div>
@@ -653,7 +654,7 @@ export function UsersPage() {
 
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs text-slate-300">SMTP-Benutzername (leer lassen bei Relay ohne Auth)</label>
+                <label className="mb-1 block text-xs text-slate-300">{tr('SMTP-Benutzername (leer lassen bei Relay ohne Auth)')}</label>
                 <input
                   className="input font-mono"
                   value={smtp.username}
@@ -663,7 +664,7 @@ export function UsersPage() {
               </div>
               <div>
                 <label className="mb-1 block text-xs text-slate-300">
-                  SMTP-Passwort {smtp.has_password ? '(verschlüsselt hinterlegt)' : '(kein Passwort gesetzt)'}
+                  {tr('SMTP-Passwort')} {smtp.has_password ? tr('(verschlüsselt hinterlegt)') : tr('(kein Passwort gesetzt)')}
                 </label>
                 <input
                   type="password"
@@ -673,7 +674,7 @@ export function UsersPage() {
                     setSmtpPassword(e.target.value)
                     if (e.target.value) setSmtpClearPassword(false)
                   }}
-                  placeholder={smtp.has_password ? 'Leer lassen = bestehendes Passwort behalten' : 'Optionales SMTP-Passwort'}
+                  placeholder={smtp.has_password ? tr('Leer lassen = bestehendes Passwort behalten') : tr('Optionales SMTP-Passwort')}
                 />
                 {smtp.has_password && (
                   <label className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-400">
@@ -682,7 +683,7 @@ export function UsersPage() {
                       checked={smtpClearPassword}
                       onChange={(e) => setSmtpClearPassword(e.target.checked)}
                     />
-                    Gespeichertes Passwort löschen
+                    {tr('Gespeichertes Passwort löschen')}
                   </label>
                 )}
               </div>
@@ -690,7 +691,7 @@ export function UsersPage() {
 
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs text-slate-300">Absender-Adresse (From) *</label>
+                <label className="mb-1 block text-xs text-slate-300">{tr('Absender-Adresse (From) *')}</label>
                 <input
                   type="email"
                   className="input font-mono"
@@ -700,7 +701,7 @@ export function UsersPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs text-slate-300">Absender-Anzeigename</label>
+                <label className="mb-1 block text-xs text-slate-300">{tr('Absender-Anzeigename')}</label>
                 <input
                   className="input"
                   value={smtp.from_name}
@@ -713,39 +714,39 @@ export function UsersPage() {
             <div className="rounded-xl border border-brand-500/30 bg-brand-950/20 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-xs font-semibold uppercase tracking-wider text-brand-300">
-                  Versand-Modus für Entwürfe &amp; produktive Commits
+                  {tr('Versand-Modus für Entwürfe & produktive Commits')}
                 </div>
                 <span className="rounded bg-brand-600/25 px-2 py-0.5 text-[11px] font-medium text-brand-200">
-                  Anti-Spam / Team-Summary
+                  {tr('Anti-Spam / Team-Summary')}
                 </span>
               </div>
 
               <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                 <div className="md:col-span-2">
-                  <label className="mb-1 block text-xs text-slate-300">Zustell-Strategie</label>
+                  <label className="mb-1 block text-xs text-slate-300">{tr('Zustell-Strategie')}</label>
                   <select
                     className="input"
                     value={smtp.delivery_mode || 'digest'}
                     onChange={(e) => setSmtp({ ...smtp, delivery_mode: e.target.value as 'digest' | 'instant' })}
                   >
-                    <option value="digest">Gebündelte Summary-Mail (empfohlen – kein Spam, 0 Mails bei Ruhe)</option>
-                    <option value="instant">Sofort-Mail bei jedem einzelnen Entwurf &amp; Commit</option>
+                    <option value="digest">{tr('Gebündelte Summary-Mail (empfohlen – kein Spam, 0 Mails bei Ruhe)')}</option>
+                    <option value="instant">{tr('Sofort-Mail bei jedem einzelnen Entwurf & Commit')}</option>
                   </select>
                 </div>
                 {(smtp.delivery_mode || 'digest') === 'digest' && (
                   <div>
-                    <label className="mb-1 block text-xs text-slate-300">Taktung (feste Uhrzeiten)</label>
+                    <label className="mb-1 block text-xs text-slate-300">{tr('Taktung (feste Uhrzeiten)')}</label>
                     <select
                       className="input"
                       value={smtp.digest_interval_hours || 4}
                       onChange={(e) => setSmtp({ ...smtp, digest_interval_hours: Number(e.target.value) })}
                     >
-                      <option value={2}>Alle 2 Stunden</option>
-                      <option value={4}>Alle 4 Stunden (08/12/16/20/00/04)</option>
-                      <option value={6}>Alle 6 Stunden (06/12/18/00)</option>
-                      <option value={8}>Alle 8 Stunden (08/16/00)</option>
-                      <option value={12}>Alle 12 Stunden (08/20)</option>
-                      <option value={24}>Täglich (00:00)</option>
+                      <option value={2}>{tr('Alle 2 Stunden')}</option>
+                      <option value={4}>{tr('Alle 4 Stunden (08/12/16/20/00/04)')}</option>
+                      <option value={6}>{tr('Alle 6 Stunden (06/12/18/00)')}</option>
+                      <option value={8}>{tr('Alle 8 Stunden (08/16/00)')}</option>
+                      <option value={12}>{tr('Alle 12 Stunden (08/20)')}</option>
+                      <option value={24}>{tr('Täglich (00:00)')}</option>
                     </select>
                   </div>
                 )}
@@ -760,11 +761,11 @@ export function UsersPage() {
                       onChange={(e) => setSmtp({ ...smtp, immediate_alert_on_failure: e.target.checked })}
                     />
                     <span>
-                      <strong>Sofort-Alarm bei Fehlern &amp; Auto-Rollbacks:</strong> Fehlgeschlagene Deployments trotzdem sofort per Einzel-Mail melden
+                      <strong>{tr('Sofort-Alarm bei Fehlern & Auto-Rollbacks:')}</strong> {tr('Fehlgeschlagene Deployments trotzdem sofort per Einzel-Mail melden')}
                     </span>
                   </label>
                   <p className="text-xs text-slate-400">
-                    Im Summary-Modus werden pro Projekt nur produktive Rollouts/Chocolatey-Pushes sowie der jeweils aktuellste offene Entwurf (inkl. Change-Notes &amp; Netto-Dateiliste) zusammengefasst. Wenn im Intervall nichts passiert ist, wird keine E-Mail verschickt.
+                    {tr('Im Summary-Modus werden pro Projekt nur produktive Rollouts/Chocolatey-Pushes sowie der jeweils aktuellste offene Entwurf (inkl. Change-Notes & Netto-Dateiliste) zusammengefasst. Wenn im Intervall nichts passiert ist, wird keine E-Mail verschickt.')}
                   </p>
                 </>
               )}
@@ -772,7 +773,7 @@ export function UsersPage() {
 
             <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2.5">
               <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Automatische Benachrichtigungs-Ereignisse
+                {tr('Automatische Benachrichtigungs-Ereignisse')}
               </div>
               <label className="flex items-center gap-2.5 text-sm text-slate-200">
                 <input
@@ -780,7 +781,7 @@ export function UsersPage() {
                   checked={smtp.notify_welcome_user}
                   onChange={(e) => setSmtp({ ...smtp, notify_welcome_user: e.target.checked })}
                 />
-                Willkommens-E-Mail bei neuen Benutzern & Passwort-Resets sofort senden
+                {tr('Willkommens-E-Mail bei neuen Benutzern & Passwort-Resets sofort senden')}
               </label>
               <label className="flex items-center gap-2.5 text-sm text-slate-200">
                 <input
@@ -788,7 +789,7 @@ export function UsersPage() {
                   checked={smtp.notify_project_access}
                   onChange={(e) => setSmtp({ ...smtp, notify_project_access: e.target.checked })}
                 />
-                Info-Mail sofort senden, wenn einem Benutzer neue Projekte freigegeben werden (inkl. Download-Link)
+                {tr('Info-Mail sofort senden, wenn einem Benutzer neue Projekte freigegeben werden (inkl. Download-Link)')}
               </label>
               <label className="flex items-center gap-2.5 text-sm text-slate-200">
                 <input
@@ -796,7 +797,7 @@ export function UsersPage() {
                   checked={smtp.notify_release_created}
                   onChange={(e) => setSmtp({ ...smtp, notify_release_created: e.target.checked })}
                 />
-                Offene Release-Entwürfe berücksichtigen ({(smtp.delivery_mode || 'digest') === 'digest' ? 'in der Summary-Mail' : 'sofort per Einzel-Mail'})
+                {tr('Offene Release-Entwürfe berücksichtigen (')}{(smtp.delivery_mode || 'digest') === 'digest' ? tr('in der Summary-Mail') : tr('sofort per Einzel-Mail')})
               </label>
               <label className="flex items-center gap-2.5 text-sm text-slate-200">
                 <input
@@ -804,33 +805,33 @@ export function UsersPage() {
                   checked={smtp.notify_deployment_result}
                   onChange={(e) => setSmtp({ ...smtp, notify_deployment_result: e.target.checked })}
                 />
-                Commits (Rollouts), Chocolatey-Pushes, Restores & Auto-Rollbacks berücksichtigen
+                {tr('Commits (Rollouts), Chocolatey-Pushes, Restores & Auto-Rollbacks berücksichtigen')}
               </label>
               <p className="pt-1 text-xs text-slate-400">
-                Hinweis: Jeder aktive Benutzer erhält nur Änderungen zu Projekten, für die er mindestens Leserechte besitzt.
+                {tr('Hinweis: Jeder aktive Benutzer erhält nur Änderungen zu Projekten, für die er mindestens Leserechte besitzt.')}
               </p>
             </div>
 
             <div className="flex justify-end pt-1">
               <button type="submit" disabled={savingSmtp} className="btn-primary">
-                {savingSmtp ? 'Speichere...' : 'SMTP-Einstellungen speichern'}
+                {savingSmtp ? tr('Speichere...') : tr('SMTP-Einstellungen speichern')}
               </button>
             </div>
           </form>
 
           <div className="card space-y-4 lg:col-span-4 h-fit">
-            <h3 className="font-semibold text-white">Verbindung testen</h3>
+            <h3 className="font-semibold text-white">{tr('Verbindung testen')}</h3>
             <p className="text-xs text-slate-400">
-              Speichere zuerst links deine SMTP-Daten und sende anschliessend eine Test-E-Mail, um Relay, TLS und Absender-Adresse sofort zu prüfen.
+              {tr('Speichere zuerst links deine SMTP-Daten und sende anschliessend eine Test-E-Mail, um Relay, TLS und Absender-Adresse sofort zu prüfen.')}
             </p>
             <div>
-              <label className="mb-1 block text-xs text-slate-300">Empfänger für Test-Mail</label>
+              <label className="mb-1 block text-xs text-slate-300">{tr('Empfänger für Test-Mail')}</label>
               <input
                 type="email"
                 className="input"
                 value={testEmail}
                 onChange={(e) => setTestEmail(e.target.value)}
-                placeholder="deine.adresse@example.com"
+                placeholder={tr('deine.adresse@example.com')}
               />
             </div>
             <button
@@ -839,17 +840,17 @@ export function UsersPage() {
               disabled={testingSmtp}
               className="btn-secondary w-full justify-center"
             >
-              <Send className="h-4 w-4" /> {testingSmtp ? 'Sende Test-Mail...' : 'Test-E-Mail jetzt senden'}
+              <Send className="h-4 w-4" /> {testingSmtp ? tr('Sende Test-Mail...') : tr('Test-E-Mail jetzt senden')}
             </button>
 
             <div className="border-t border-slate-800 pt-4 space-y-2.5">
-              <h4 className="text-sm font-semibold text-white">Summary-Mail manuell auslösen</h4>
+              <h4 className="text-sm font-semibold text-white">{tr('Summary-Mail manuell auslösen')}</h4>
               <p className="text-xs text-slate-400">
-                Sendet alle seit dem letzten Intervall aufgelaufenen Änderungen sofort als gebündelte Summary an die berechtigten Empfänger (wenn nichts offen ist, geht keine Mail raus).
+                {tr('Sendet alle seit dem letzten Intervall aufgelaufenen Änderungen sofort als gebündelte Summary an die berechtigten Empfänger (wenn nichts offen ist, geht keine Mail raus).')}
               </p>
               {smtp.last_digest_sent_at && (
                 <div className="rounded bg-slate-950/70 px-2.5 py-1.5 font-mono text-[11px] text-slate-400">
-                  Letzter Stand: {fmtDate(smtp.last_digest_sent_at)}
+                  {tr('Letzter Stand:')} {fmtDate(smtp.last_digest_sent_at)}
                 </div>
               )}
               <button
@@ -858,7 +859,7 @@ export function UsersPage() {
                 disabled={sendingDigest || !smtp.enabled}
                 className="btn-primary w-full justify-center"
               >
-                <Send className="h-4 w-4" /> {sendingDigest ? 'Prüfe & sende Summary...' : 'Offene Summary jetzt senden'}
+                <Send className="h-4 w-4" /> {sendingDigest ? tr('Prüfe & sende Summary...') : tr('Offene Summary jetzt senden')}
               </button>
             </div>
           </div>
@@ -870,9 +871,9 @@ export function UsersPage() {
           <form onSubmit={saveChocoSettings} className="card space-y-4 lg:col-span-8">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <div>
-                <h2 className="font-semibold text-white">Chocolatey / NuGet-v2 Repository-Anbindung</h2>
+                <h2 className="font-semibold text-white">{tr('Chocolatey / NuGet-v2 Repository-Anbindung')}</h2>
                 <p className="text-xs text-slate-400">
-                  Baut .nupkg-Pakete nativ in {APP_NAME} (ohne externe choco.exe) und pusht sie per X-NuGet-ApiKey direkt ins interne RMM-Repository.
+                  {tr('Baut .nupkg-Pakete nativ in')} {APP_NAME} {tr('(ohne externe choco.exe) und pusht sie per X-NuGet-ApiKey direkt ins interne RMM-Repository.')}
                 </p>
               </div>
               <label className="inline-flex items-center gap-2 rounded-lg border border-orange-500/30 bg-orange-950/25 px-3 py-1.5 text-xs font-medium text-orange-200">
@@ -881,12 +882,12 @@ export function UsersPage() {
                   checked={choco.enabled}
                   onChange={(e) => setChoco({ ...choco, enabled: e.target.checked })}
                 />
-                Repo-Push aktiv
+                {tr('Repo-Push aktiv')}
               </label>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs text-slate-300">Chocolatey Server / Feed-URL *</label>
+              <label className="mb-1 block text-xs text-slate-300">{tr('Chocolatey Server / Feed-URL *')}</label>
               <input
                 className="input font-mono"
                 value={choco.repo_url}
@@ -894,14 +895,14 @@ export function UsersPage() {
                 placeholder="http://choco.example.com/chocolatey"
               />
               <p className="mt-1 text-[11px] text-slate-500">
-                Sperrt der Reverse Proxy Uploads von aussen, die interne Adresse des Feeds (z. B. <code className="font-mono">http://choco.example.com/chocolatey</code>) verwenden.
+                {tr('Sperrt der Reverse Proxy Uploads von aussen, die interne Adresse des Feeds (z. B.')} <code className="font-mono">http://choco.example.com/chocolatey</code>{tr(') verwenden.')}
               </p>
             </div>
 
             <div>
               <div className="mb-1 flex items-center justify-between">
                 <label className="text-xs text-slate-300">
-                  Chocolatey Push API-Key (X-NuGet-ApiKey) {choco.has_api_key ? '• Verschlüsselt hinterlegt ✓' : '*'}
+                  {tr('Chocolatey Push API-Key (X-NuGet-ApiKey)')} {choco.has_api_key ? tr('• Verschlüsselt hinterlegt ✓') : '*'}
                 </label>
                 {choco.has_api_key && (
                   <label className="flex items-center gap-1.5 text-[11px] text-red-300">
@@ -910,7 +911,7 @@ export function UsersPage() {
                       checked={chocoClearKey}
                       onChange={(e) => setChocoClearKey(e.target.checked)}
                     />
-                    Gespeicherten API-Key löschen
+                    {tr('Gespeicherten API-Key löschen')}
                   </label>
                 )}
               </div>
@@ -922,8 +923,8 @@ export function UsersPage() {
                 onChange={(e) => setChocoApiKey(e.target.value)}
                 placeholder={
                   choco.has_api_key
-                    ? 'Leer lassen, um den gespeicherten API-Key zu behalten'
-                    : 'chk_...-Key aus D:\\Tools\\chocolatey.server\\App_Data\\choco_push.key eintragen...'
+                    ? tr('Leer lassen, um den gespeicherten API-Key zu behalten')
+                    : tr('chk_...-Key aus D:\\Tools\\chocolatey.server\\App_Data\\choco_push.key eintragen...')
                 }
               />
             </div>
@@ -935,7 +936,7 @@ export function UsersPage() {
                   checked={choco.auto_stamp_version}
                   onChange={(e) => setChoco({ ...choco, auto_stamp_version: e.target.checked })}
                 />
-                Release-Version automatisch in <code className="text-orange-300">&lt;version&gt;</code> der .nuspec stempeln (z. B. Release <code className="text-slate-300">v1.1.2</code> → Paket <code className="text-emerald-300">1.1.2</code>)
+                {tr('Release-Version automatisch in')} <code className="text-orange-300">&lt;version&gt;</code> {tr('der .nuspec stempeln (z. B. Release')} <code className="text-slate-300">v1.1.2</code> {tr('→ Paket')} <code className="text-emerald-300">1.1.2</code>)
               </label>
               <label className="flex items-center gap-2 text-slate-300">
                 <input
@@ -943,29 +944,29 @@ export function UsersPage() {
                   checked={choco.insecure_skip_verify}
                   onChange={(e) => setChoco({ ...choco, insecure_skip_verify: e.target.checked })}
                 />
-                Selbstsignierte / interne TLS-Zertifikate ohne öffentliche CA akzeptieren (InsecureSkipVerify)
+                {tr('Selbstsignierte / interne TLS-Zertifikate ohne öffentliche CA akzeptieren (InsecureSkipVerify)')}
               </label>
               {choco.insecure_skip_verify && (
                 <p className="rounded border border-orange-500/30 bg-orange-950/30 px-2.5 py-1.5 text-[11px] text-orange-300">
-                  ⚠ Warnung: Deaktivierte TLS-Zertifikatsprüfung schwächt den Schutz des Chocolatey-API-Keys gegen Man-in-the-Middle-Angriffe.
+                  {tr('⚠ Warnung: Deaktivierte TLS-Zertifikatsprüfung schwächt den Schutz des Chocolatey-API-Keys gegen Man-in-the-Middle-Angriffe.')}
                 </p>
               )}
               <p className="pt-1 text-slate-400">
-                Sicherheitshinweis: Der API-Key wird AES-256-GCM-verschlüsselt in {APP_NAME} gespeichert. Nur Benutzer mit Rolle <strong>releaser</strong> oder <strong>admin</strong> im jeweiligen Projekt dürfen einen Paket-Push nach {choco.repo_url || '–'} auslösen.
+                {tr('Sicherheitshinweis: Der API-Key wird AES-256-GCM-verschlüsselt in')} {APP_NAME} {tr('gespeichert. Nur Benutzer mit Rolle')} <strong>releaser</strong> {tr('oder')} <strong>admin</strong> {tr('im jeweiligen Projekt dürfen einen Paket-Push nach')} {choco.repo_url || '–'} {tr('auslösen.')}
               </p>
             </div>
 
             <div className="flex justify-end pt-1">
               <button type="submit" disabled={savingChoco} className="btn-primary">
-                {savingChoco ? 'Speichere...' : 'Chocolatey-Einstellungen speichern'}
+                {savingChoco ? tr('Speichere...') : tr('Chocolatey-Einstellungen speichern')}
               </button>
             </div>
           </form>
 
           <div className="card space-y-4 lg:col-span-4 h-fit">
-            <h3 className="font-semibold text-white">Feed & Verbindung testen</h3>
+            <h3 className="font-semibold text-white">{tr('Feed & Verbindung testen')}</h3>
             <p className="text-xs text-slate-400">
-              Prüft vom Vault-Server aus direkt die interne Namensauflösung, TLS-Verbindung und OData-Erreichbarkeit von <span className="font-mono text-slate-200">{choco.repo_url || '–'}</span>.
+              {tr('Prüft vom Vault-Server aus direkt die interne Namensauflösung, TLS-Verbindung und OData-Erreichbarkeit von')} <span className="font-mono text-slate-200">{choco.repo_url || '–'}</span>.
             </p>
             <button
               type="button"
@@ -973,7 +974,7 @@ export function UsersPage() {
               disabled={testingChoco}
               className="btn-secondary w-full justify-center border-orange-500/40 text-orange-200 hover:bg-orange-500/15"
             >
-              <Package className="h-4 w-4" /> {testingChoco ? 'Prüfe Feed...' : 'Verbindung zu Choco-Repo testen'}
+              <Package className="h-4 w-4" /> {testingChoco ? tr('Prüfe Feed...') : tr('Verbindung zu Choco-Repo testen')}
             </button>
           </div>
         </div>
@@ -985,7 +986,7 @@ export function UsersPage() {
           <div className="w-full max-w-md rounded-xl border border-slate-700 bg-slate-900 p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-lg font-semibold text-white">
-                {editingUser ? `Benutzer bearbeiten (@${editingUser.username})` : 'Neuen Benutzer anlegen'}
+                {editingUser ? tr`Benutzer bearbeiten (@${editingUser.username})` : tr('Neuen Benutzer anlegen')}
               </h3>
               <button onClick={() => setShowUserModal(false)} className="text-slate-400 hover:text-white">
                 <X className="h-5 w-5" />
@@ -994,21 +995,21 @@ export function UsersPage() {
             <form onSubmit={saveUser} className="space-y-3">
               {!editingUser && (
                 <div>
-                  <label className="mb-1 block text-xs text-slate-300">Benutzername *</label>
+                  <label className="mb-1 block text-xs text-slate-300">{tr('Benutzername *')}</label>
                   <input className="input" value={uUsername} onChange={(e) => setUUsername(e.target.value)} required />
                 </div>
               )}
               <div>
-                <label className="mb-1 block text-xs text-slate-300">Anzeigename</label>
-                <input className="input" value={uDisplay} onChange={(e) => setUDisplay(e.target.value)} placeholder="z. B. Anna" />
+                <label className="mb-1 block text-xs text-slate-300">{tr('Anzeigename')}</label>
+                <input className="input" value={uDisplay} onChange={(e) => setUDisplay(e.target.value)} placeholder={tr('z. B. Anna')} />
               </div>
               <div>
-                <label className="mb-1 block text-xs text-slate-300">E-Mail-Adresse (für Einladungs- & Commit-Mails)</label>
+                <label className="mb-1 block text-xs text-slate-300">{tr('E-Mail-Adresse (für Einladungs- & Commit-Mails)')}</label>
                 <input className="input" type="email" value={uEmail} onChange={(e) => setUEmail(e.target.value)} placeholder="name@example.com" />
               </div>
               <div>
                 <label className="mb-1 block text-xs text-slate-300">
-                  {editingUser ? 'Neues Passwort (leer lassen = unverändert)' : 'Initial-Passwort (mind. 6 Zeichen) *'}
+                  {editingUser ? tr('Neues Passwort (leer lassen = unverändert)') : tr('Initial-Passwort (mind. 6 Zeichen) *')}
                 </label>
                 <input
                   type="password"
@@ -1019,39 +1020,39 @@ export function UsersPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs text-slate-300">Globale Rolle</label>
+                <label className="mb-1 block text-xs text-slate-300">{tr('Globale Rolle')}</label>
                 <select className="input" value={uRole} onChange={(e) => setURole(e.target.value as Role)}>
-                  <option value="viewer">Nur Lesen (viewer)</option>
-                  <option value="editor">Schreiben / Entwürfe (editor)</option>
-                  <option value="releaser">Veröffentlichen & Restore (releaser)</option>
+                  <option value="viewer">{tr('Nur Lesen (viewer)')}</option>
+                  <option value="editor">{tr('Schreiben / Entwürfe (editor)')}</option>
+                  <option value="releaser">{tr('Veröffentlichen & Restore (releaser)')}</option>
                   <option value="admin">Administrator (admin)</option>
                 </select>
               </div>
               {uRole !== 'admin' && (
                 <label className="flex items-center gap-2 pt-1 text-xs text-slate-300">
                   <input type="checkbox" checked={uRestrict} onChange={(e) => setURestrict(e.target.checked)} />
-                  Zugriff strikt auf explizit freigegebene Projekte beschränken (empfohlen für Teammitglieder)
+                  {tr('Zugriff strikt auf explizit freigegebene Projekte beschränken (empfohlen für Teammitglieder)')}
                 </label>
               )}
               {editingUser && (
                 <label className="flex items-center gap-2 text-xs text-slate-300">
                   <input type="checkbox" checked={uActive} onChange={(e) => setUActive(e.target.checked)} />
-                  Benutzerkonto aktiv
+                  {tr('Benutzerkonto aktiv')}
                 </label>
               )}
               {uEmail && (!editingUser || uPassword.length > 0) && (
                 <label className="flex items-center gap-2 rounded-lg border border-brand-500/30 bg-brand-950/30 px-3 py-2 text-xs text-brand-200">
                   <input type="checkbox" checked={uSendMail} onChange={(e) => setUSendMail(e.target.checked)} />
-                  Zugangsdaten & Login-Link jetzt per E-Mail an {uEmail} senden
+                  {tr('Zugangsdaten & Login-Link jetzt per E-Mail an')} {uEmail} {tr('senden')}
                 </label>
               )}
               {err && <p className="text-sm text-red-400">{err}</p>}
               <div className="flex justify-end gap-2 pt-3">
                 <button type="button" onClick={() => setShowUserModal(false)} className="btn-secondary">
-                  Abbrechen
+                  {tr('Abbrechen')}
                 </button>
                 <button type="submit" className="btn-primary">
-                  Speichern
+                  {tr('Speichern')}
                 </button>
               </div>
             </form>
@@ -1065,12 +1066,12 @@ export function UsersPage() {
           <div className="w-full max-w-xl rounded-xl border border-slate-700 bg-slate-900 p-6 shadow-2xl">
             <div className="mb-3 flex items-center justify-between">
               <div>
-                <h3 className="text-lg font-semibold text-white">Projekt-Berechtigungen für @{permUser.username}</h3>
+                <h3 className="text-lg font-semibold text-white">{tr('Projekt-Berechtigungen für @')}{permUser.username}</h3>
                 <p className="text-xs text-slate-400">
-                  Globale Rolle: <strong>{permUser.role}</strong> •{' '}
+                  {tr('Globale Rolle:')} <strong>{permUser.role}</strong> •{' '}
                   {permUser.restrict_to_assigned_projects
-                    ? 'Sieht ausschliesslich explizit freigegebene Projekte'
-                    : 'Ohne Override gilt die globale Rolle'}
+                    ? tr('Sieht ausschliesslich explizit freigegebene Projekte')
+                    : tr('Ohne Override gilt die globale Rolle')}
                 </p>
               </div>
               <button onClick={() => setPermUser(null)} className="text-slate-400 hover:text-white">
@@ -1090,16 +1091,16 @@ export function UsersPage() {
                     onChange={(e) => setPermMap({ ...permMap, [p.id]: e.target.value })}
                   >
                     <option value="inherit">
-                      Standard ({permUser.restrict_to_assigned_projects ? 'Kein Zugriff' : permUser.role})
+                      {tr('Standard (')}{permUser.restrict_to_assigned_projects ? tr('Kein Zugriff') : permUser.role})
                     </option>
-                    <option value="none">Kein Zugriff (sperren)</option>
-                    <option value="viewer">Nur Lesen & Download (viewer)</option>
-                    <option value="editor">Entwürfe (editor)</option>
+                    <option value="none">{tr('Kein Zugriff (sperren)')}</option>
+                    <option value="viewer">{tr('Nur Lesen & Download (viewer)')}</option>
+                    <option value="editor">{tr('Entwürfe (editor)')}</option>
                     <option value="releaser">Commit & Restore (releaser)</option>
                   </select>
                 </div>
               ))}
-              {projects.length === 0 && <p className="text-sm text-slate-400">Noch keine Projekte vorhanden.</p>}
+              {projects.length === 0 && <p className="text-sm text-slate-400">{tr('Noch keine Projekte vorhanden.')}</p>}
             </div>
             {permUser.email && (
               <label className="mt-3 flex items-center gap-2 rounded-lg border border-brand-500/30 bg-brand-950/30 px-3 py-2 text-xs text-brand-200">
@@ -1108,15 +1109,15 @@ export function UsersPage() {
                   checked={permSendInvite}
                   onChange={(e) => setPermSendInvite(e.target.checked)}
                 />
-                Bei neuen Freigaben Info-Mail inkl. Workspace-Download an {permUser.email} senden
+                {tr('Bei neuen Freigaben Info-Mail inkl. Workspace-Download an')} {permUser.email} {tr('senden')}
               </label>
             )}
             <div className="mt-4 flex justify-end gap-2">
               <button onClick={() => setPermUser(null)} className="btn-secondary">
-                Abbrechen
+                {tr('Abbrechen')}
               </button>
               <button onClick={savePermissions} className="btn-primary">
-                Berechtigungen speichern
+                {tr('Berechtigungen speichern')}
               </button>
             </div>
           </div>

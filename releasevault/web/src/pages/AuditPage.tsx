@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { ClipboardList, RefreshCw } from 'lucide-react'
 import { apiFetch, AuditLog, fmtDate } from '../api'
+import { tr } from '../i18n'
 
 export function AuditPage() {
   const [logs, setLogs] = useState<AuditLog[]>([])
@@ -24,27 +25,27 @@ export function AuditPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-white">Audit-Protokoll</h1>
+          <h1 className="text-2xl font-bold text-white">{tr('Audit-Protokoll')}</h1>
           <p className="text-sm text-slate-400">
-            Lückenlose Nachvollziehbarkeit aller Benutzeraktionen, KI-Uploads, Commits und Restores
+            {tr('Lückenlose Nachvollziehbarkeit aller Benutzeraktionen, KI-Uploads, Commits und Restores')}
           </p>
         </div>
         <button onClick={load} className="btn-secondary">
-          <RefreshCw className="h-4 w-4" /> Aktualisieren
+          <RefreshCw className="h-4 w-4" /> {tr('Aktualisieren')}
         </button>
       </div>
 
       <div className="card overflow-x-auto">
         {loading ? (
-          <div className="py-6 text-sm text-slate-400">Lade Audit-Log...</div>
+          <div className="py-6 text-sm text-slate-400">{tr('Lade Audit-Log...')}</div>
         ) : (
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-800 uppercase text-slate-400">
               <tr>
-                <th className="py-2 pr-3">Zeitpunkt</th>
-                <th className="py-2 pr-3">Akteur</th>
-                <th className="py-2 pr-3">Aktion</th>
-                <th className="py-2 pr-3">Ressource</th>
+                <th className="py-2 pr-3">{tr('Zeitpunkt')}</th>
+                <th className="py-2 pr-3">{tr('Akteur')}</th>
+                <th className="py-2 pr-3">{tr('Aktion')}</th>
+                <th className="py-2 pr-3">{tr('Ressource')}</th>
                 <th className="py-2 pr-3">Details</th>
                 <th className="py-2">IP</th>
               </tr>
@@ -66,7 +67,7 @@ export function AuditPage() {
                 <tr>
                   <td colSpan={6} className="py-8 text-center text-slate-400">
                     <ClipboardList className="mx-auto mb-2 h-6 w-6 text-slate-600" />
-                    Noch keine Einträge vorhanden.
+                    {tr('Noch keine Einträge vorhanden.')}
                   </td>
                 </tr>
               )}

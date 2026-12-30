@@ -40,6 +40,7 @@ import { withBase,
 } from '../api'
 import { LiveLogModal, RoleBadge, StatusBadge } from '../components/Badges'
 import { APP_NAME } from '../brand'
+import { tr, withLang } from '../i18n'
 
 export function ProjectDetailPage({
   slug,
@@ -236,12 +237,12 @@ export function ProjectDetailPage({
       <div className="card space-y-3">
         <p className="text-red-400">{err}</p>
         <button onClick={() => navigate('/')} className="btn-secondary">
-          <ArrowLeft className="h-4 w-4" /> Zurück
+          <ArrowLeft className="h-4 w-4" /> {tr('Zurück')}
         </button>
       </div>
     )
   }
-  if (!project) return <div className="text-sm text-slate-400">Lade Projekt...</div>
+  if (!project) return <div className="text-sm text-slate-400">{tr('Lade Projekt...')}</div>
 
   const canWrite = hasRole(project.effective_role, 'editor')
   const canRelease = hasRole(project.effective_role, 'releaser')
@@ -266,16 +267,16 @@ export function ProjectDetailPage({
     }
     setPackingFolder(true)
     setErr('')
-    setPackedSummary('Scanne Ordner, prüfe .releasevaultignore & packe Archiv im Browser...')
+    setPackedSummary(tr('Scanne Ordner, prüfe .releasevaultignore & packe Archiv im Browser...'))
     try {
       const res = await packBrowserDirectoryToTarGz(files)
       if (res.detectedProjectSlug && res.detectedProjectSlug !== project.slug) {
         throw new Error(
-          `Achtung: Dieser Ordner gehört laut .releasevault.json zum Projekt "${res.detectedProjectSlug}" (aktuelles Projekt: "${project.slug}")!`,
+          tr`Achtung: Dieser Ordner gehört laut .releasevault.json zum Projekt "${res.detectedProjectSlug}" (aktuelles Projekt: "${project.slug}")!`,
         )
       }
       setUpFile(res.archiveFile)
-      setPackedSummary(`✓ ${res.totalFiles} Dateien geprüft & gepackt (${fmtBytes(res.totalBytes)})`)
+      setPackedSummary(tr`✓ ${res.totalFiles} Dateien geprüft & gepackt (${fmtBytes(res.totalBytes)})`)
     } catch (e: any) {
       setUpFile(null)
       setPackedSummary('')
@@ -336,7 +337,7 @@ export function ProjectDetailPage({
   const openDeployModal = (action: 'deploy' | 'restore', rel: Release) => {
     setDeployModal({ action, release: rel })
     setChosenTargetId(targets[0]?.id || '')
-    setDeployReason(action === 'restore' ? `Manueller Restore auf ${rel.version_tag}` : '')
+    setDeployReason(action === 'restore' ? tr`Manueller Restore auf ${rel.version_tag}` : '')
     setErr('')
   }
 
@@ -369,7 +370,7 @@ export function ProjectDetailPage({
   const openNewTarget = () => {
     setEditingTarget(null)
     setTForm({
-      name: 'Produktion',
+      name: tr('Produktion'),
       environment: 'production',
       connection_type: 'agent',
       agent_id: agents[0]?.id || '',
@@ -465,7 +466,7 @@ export function ProjectDetailPage({
   }
 
   const deleteTarget = async (t: Target) => {
-    if (!confirm(`Zielsystem "${t.name}" löschen?`)) return
+    if (!confirm(tr`Zielsystem "${t.name}" löschen?`)) return
     await apiFetch(`/api/v1/targets/${t.id}`, { method: 'DELETE' })
     load()
   }
@@ -473,7 +474,7 @@ export function ProjectDetailPage({
   const resetTargetSSHKey = async (t: Target) => {
     if (
       !confirm(
-        `Gespeicherten SSH-Host-Key (${t.ssh_host_fingerprint}) für "${t.name}" zurücksetzen?\nBeim nächsten Deployment wird der neue Server-Key per Trust-On-First-Use gespeichert.`,
+        tr`Gespeicherten SSH-Host-Key (${t.ssh_host_fingerprint}) für "${t.name}" zurücksetzen?\nBeim nächsten Deployment wird der neue Server-Key per Trust-On-First-Use gespeichert.`,
       )
     ) {
       return
@@ -488,7 +489,7 @@ export function ProjectDetailPage({
         setEditingTarget(res.target)
         setTForm((prev) => ({ ...prev, ssh_host_fingerprint: '' }))
       }
-      setInfoMsg(`SSH-Host-Key für „${t.name}“ wurde zurückgesetzt.`)
+      setInfoMsg(tr`SSH-Host-Key für „${t.name}“ wurde zurückgesetzt.`)
       load()
     } catch (e: any) {
       setErr(e.message)
@@ -499,8 +500,8 @@ export function ProjectDetailPage({
     const hasDeploys = deployments.some((d) => d.release_id === rel.id)
     const isUndeployedDraft = rel.status === 'draft' && !hasDeploys
     const msg = isUndeployedDraft
-      ? `Entwurf "${rel.version_tag}" endgültig verwerfen?\nDas Archiv wird gelöscht und das Versions-Tag ist wieder frei.`
-      : `Archivdatei (.tar.gz) von "${rel.version_tag}" zur Speicherfreigabe löschen?\nChange-Notiz und Deployment-Historie bleiben vollständig erhalten.`
+      ? tr`Entwurf "${rel.version_tag}" endgültig verwerfen?\nDas Archiv wird gelöscht und das Versions-Tag ist wieder frei.`
+      : tr`Archivdatei (.tar.gz) von "${rel.version_tag}" zur Speicherfreigabe löschen?\nChange-Notiz und Deployment-Historie bleiben vollständig erhalten.`
     if (!confirm(msg)) return
 
     setErr('')
@@ -510,9 +511,9 @@ export function ProjectDetailPage({
         method: 'DELETE',
       })
       if (res.status === 'deleted') {
-        setInfoMsg(`Entwurf ${rel.version_tag} verworfen (${fmtBytes(res.freed_bytes)} freigegeben).`)
+        setInfoMsg(tr`Entwurf ${rel.version_tag} verworfen (${fmtBytes(res.freed_bytes)} freigegeben).`)
       } else {
-        setInfoMsg(`Archiv von ${rel.version_tag} bereinigt (${fmtBytes(res.freed_bytes)} freigegeben) – Historie bleibt erhalten.`)
+        setInfoMsg(tr`Archiv von ${rel.version_tag} bereinigt (${fmtBytes(res.freed_bytes)} freigegeben) – Historie bleibt erhalten.`)
       }
       load()
     } catch (e: any) {
@@ -523,7 +524,7 @@ export function ProjectDetailPage({
   const pruneOldReleases = async () => {
     if (
       !confirm(
-        `Alte veröffentlichte Release-Archive aufräumen?\nDie neuesten ${pruneKeep} veröffentlichten Releases sowie alle LIVE-/Rollback-Stände und offenen Entwürfe bleiben geschützt.`,
+        tr`Alte veröffentlichte Release-Archive aufräumen?\nDie neuesten ${pruneKeep} veröffentlichten Releases sowie alle LIVE-/Rollback-Stände und offenen Entwürfe bleiben geschützt.`,
       )
     ) {
       return
@@ -537,9 +538,9 @@ export function ProjectDetailPage({
         body: JSON.stringify({ keep_releases: pruneKeep }),
       })
       if (res.pruned_count > 0) {
-        setInfoMsg(`${res.pruned_count} alte Archive bereinigt (${fmtBytes(res.freed_bytes)} Speicherplatz freigegeben).`)
+        setInfoMsg(tr`${res.pruned_count} alte Archive bereinigt (${fmtBytes(res.freed_bytes)} Speicherplatz freigegeben).`)
       } else {
-        setInfoMsg('Keine überzähligen Alt-Archive zum Bereinigen gefunden.')
+        setInfoMsg(tr('Keine überzähligen Alt-Archive zum Bereinigen gefunden.'))
       }
       load()
     } catch (e: any) {
@@ -578,7 +579,7 @@ export function ProjectDetailPage({
         }),
       })
       setShowEditProject(false)
-      setInfoMsg('Projekt-Einstellungen & Kategorie gespeichert.')
+      setInfoMsg(tr('Projekt-Einstellungen & Kategorie gespeichert.'))
       load()
     } catch (e: any) {
       setErr(e.message)
@@ -588,7 +589,7 @@ export function ProjectDetailPage({
   }
 
   const deleteProject = async () => {
-    if (!confirm(`Projekt "${project.name}" und seine gesamte Historie endgültig löschen?`)) return
+    if (!confirm(tr`Projekt "${project.name}" und seine gesamte Historie endgültig löschen?`)) return
     await apiFetch(`/api/v1/projects/${slug}`, { method: 'DELETE' })
     navigate('/')
   }
@@ -604,7 +605,7 @@ export function ProjectDetailPage({
     const targetVer = chocoVersionInput.trim() || chocoInfo.suggested_version || chocoInfo.metadata.version
     if (
       !confirm(
-        `Paket "${chocoInfo.metadata.id}" in Version "${targetVer}" jetzt als .nupkg bauen und nach ${
+        tr`Paket "${chocoInfo.metadata.id}" in Version "${targetVer}" jetzt als .nupkg bauen und nach ${
           chocoInfo.repo_url || '–'
         } pushen?`,
       )
@@ -625,7 +626,7 @@ export function ProjectDetailPage({
         body: JSON.stringify({ version_override: targetVer }),
       })
       setInfoMsg(
-        `📦 Paket ${res.package_id}.${res.package_version}.nupkg (${fmtBytes(
+        tr`📦 Paket ${res.package_id}.${res.package_version}.nupkg (${fmtBytes(
           res.nupkg_size,
         )}) wurde erfolgreich nach ${res.repo_url} gepusht!`,
       )
@@ -639,7 +640,7 @@ export function ProjectDetailPage({
 
   const hasDownloadableRelease = releases.some((r) => r.status !== 'archived')
 
-  const aiSnippet = `Projekt in ${APP_NAME}: "${project.name}" (Slug: ${project.slug})
+  const aiSnippet = tr`Projekt in ${APP_NAME}: "${project.name}" (Slug: ${project.slug})
 ${APP_NAME} URL: ${publicURL}
 API-Endpunkt (Entwurf einreichen): POST ${publicURL}/api/v1/projects/${project.slug}/releases
 Workspace-Download (aktueller Stand): ${publicURL}/api/v1/projects/${project.slug}/workspace.zip
@@ -678,9 +679,9 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                 <button
                   onClick={openEditProject}
                   className="btn-secondary px-2 py-1 text-xs"
-                  title="Projektname, Kategorie & Beschreibung bearbeiten"
+                  title={tr('Projektname, Kategorie & Beschreibung bearbeiten')}
                 >
-                  <Edit3 className="h-3.5 w-3.5" /> Kategorie / Details
+                  <Edit3 className="h-3.5 w-3.5" /> {tr('Kategorie / Details')}
                 </button>
               )}
             </div>
@@ -692,9 +693,9 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
           {hasDownloadableRelease && (
             <>
               <a
-                href={withBase(`/api/v1/projects/${project.slug}/workspace.zip`)}
+                href={withBase(withLang(`/api/v1/projects/${project.slug}/workspace.zip`))}
                 className="btn-secondary border-brand-500/40 text-brand-200 hover:bg-brand-500/15"
-                title="Manueller .zip-Download inkl. fertiger .releasevault.json & Kurzanleitung"
+                title={tr('Manueller .zip-Download inkl. fertiger .releasevault.json & Kurzanleitung')}
               >
                 <Download className="h-4 w-4" /> .zip
               </a>
@@ -702,7 +703,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
           )}
           {canWrite && project.git_repo_url && (
             <button onClick={handleGitImport} disabled={gitImporting} className="btn-secondary">
-              <GitBranch className="h-4 w-4" /> {gitImporting ? 'Importiere...' : `Git-Import (${project.git_branch})`}
+              <GitBranch className="h-4 w-4" /> {gitImporting ? tr('Importiere...') : tr`Git-Import (${project.git_branch})`}
             </button>
           )}
           {canWrite && (
@@ -714,11 +715,11 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
               }}
               className="btn-primary"
             >
-              <Upload className="h-4 w-4" /> Ordner / Version pushen
+              <Upload className="h-4 w-4" /> {tr('Ordner / Version pushen')}
             </button>
           )}
           {isAdmin && (
-            <button onClick={deleteProject} className="btn-danger px-2.5" title="Projekt löschen">
+            <button onClick={deleteProject} className="btn-danger px-2.5" title={tr('Projekt löschen')}>
               <Trash2 className="h-4 w-4" />
             </button>
           )}
@@ -758,7 +759,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                 <p className="mt-0.5 font-mono text-xs text-slate-400">
                   {t.connection_type === 'agent' ? (
                     <span className={t.agent_online ? 'text-emerald-400' : 'text-red-400'}>
-                      ● {t.agent_name || 'Kein Agent'} ({t.agent_online ? 'Online' : 'Offline'})
+                      ● {t.agent_name || tr('Kein Agent')} ({t.agent_online ? 'Online' : 'Offline'})
                     </span>
                   ) : (
                     <span className="text-sky-400">SSH: {t.ssh_user}@{t.ssh_host}</span>
@@ -766,7 +767,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                 </p>
               </div>
               <div className="text-right">
-                <div className="text-[11px] text-slate-500">Live-Version</div>
+                <div className="text-[11px] text-slate-500">{tr('Live-Version')}</div>
                 <div className="font-mono text-sm font-semibold text-emerald-400">{t.active_version_tag || '–'}</div>
               </div>
             </div>
@@ -777,11 +778,11 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
       {/* Tabs */}
       <div className="flex flex-wrap gap-1 border-b border-slate-800 pb-2">
         {[
-          { id: 'releases', label: `Releases & Change-Notizen (${releases.length})`, icon: Rocket },
-          { id: 'diff', label: 'Code-Diff', icon: FileDiffIcon },
-          { id: 'targets', label: `Zielsysteme (${targets.length})`, icon: Server },
-          { id: 'history', label: `Commit- & Restore-Verlauf (${deployments.length})`, icon: History },
-          { id: 'ai', label: 'KI-Anbindung & CLI', icon: Bot },
+          { id: 'releases', label: tr`Releases & Change-Notizen (${releases.length})`, icon: Rocket },
+          { id: 'diff', label: tr('Code-Diff'), icon: FileDiffIcon },
+          { id: 'targets', label: tr`Zielsysteme (${targets.length})`, icon: Server },
+          { id: 'history', label: tr`Commit- & Restore-Verlauf (${deployments.length})`, icon: History },
+          { id: 'ai', label: tr('KI-Anbindung & CLI'), icon: Bot },
         ].map((item) => {
           const Icon = item.icon
           const active = tab === item.id
@@ -808,7 +809,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
             {canRelease && releases.filter((r) => r.status === 'published').length > 1 && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900/60 px-3.5 py-2.5 text-xs">
                 <div className="flex items-center gap-2 text-slate-300">
-                  <span>Behalte letzte</span>
+                  <span>{tr('Behalte letzte')}</span>
                   <input
                     type="number"
                     min={1}
@@ -817,16 +818,16 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                     onChange={(e) => setPruneKeep(Math.max(1, Number(e.target.value) || 1))}
                     className="input w-16 px-2 py-1 text-center text-xs"
                   />
-                  <span>Releases</span>
+                  <span>{tr('Releases')}</span>
                 </div>
                 <button onClick={pruneOldReleases} disabled={pruning} className="btn-secondary py-1 text-xs">
-                  <Trash2 className="h-3.5 w-3.5" /> {pruning ? 'Bereinige...' : 'Alt-Archive aufräumen'}
+                  <Trash2 className="h-3.5 w-3.5" /> {pruning ? tr('Bereinige...') : tr('Alt-Archive aufräumen')}
                 </button>
               </div>
             )}
             {releases.length === 0 ? (
               <div className="card py-10 text-center text-sm text-slate-400">
-                Noch keine Versionen vorhanden. Lade ein Archiv hoch oder nutze die KI-Anbindung im Tab „KI-Anbindung & CLI“.
+                {tr('Noch keine Versionen vorhanden. Lade ein Archiv hoch oder nutze die KI-Anbindung im Tab „KI-Anbindung & CLI“.')}
               </div>
             ) : (
               releases.map((r) => {
@@ -861,7 +862,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                             </span>
                           )}
                         </div>
-                        <p className="mt-1 text-sm text-slate-300">{r.change_summary || 'Keine Kurzfassung'}</p>
+                        <p className="mt-1 text-sm text-slate-300">{r.change_summary || tr('Keine Kurzfassung')}</p>
                       </div>
                     </div>
                     <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
@@ -869,7 +870,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                         {r.author_name} • {r.source_type}
                       </span>
                       <span>
-                        {r.total_files} Dateien ({fmtBytes(r.archive_size)}) • {fmtDate(r.created_at)}
+                        {r.total_files} {tr('Dateien (')}{fmtBytes(r.archive_size)}) • {fmtDate(r.created_at)}
                       </span>
                     </div>
                   </div>
@@ -889,7 +890,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                       <StatusBadge status={selectedRelease.status} />
                     </div>
                     <p className="mt-1 text-xs text-slate-400">
-                      Erstellt am {fmtDate(selectedRelease.created_at)} von <strong>{selectedRelease.author_name}</strong>
+                      {tr('Erstellt am')} {fmtDate(selectedRelease.created_at)} {tr('von')} <strong>{selectedRelease.author_name}</strong>
                       {selectedRelease.git_commit ? ` • Git: ${selectedRelease.git_commit}` : ''}
                     </p>
                     <p className="mt-0.5 font-mono text-[11px] text-slate-500">
@@ -900,14 +901,14 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                   <div className="flex flex-wrap gap-2">
                     {selectedRelease.status === 'archived' ? (
                       <span className="rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs text-slate-400">
-                        Archivdatei bereinigt • Historie & Change-Notiz erhalten
+                        {tr('Archivdatei bereinigt • Historie & Change-Notiz erhalten')}
                       </span>
                     ) : (
                       <>
                         <a
-                          href={withBase(`/api/v1/releases/${selectedRelease.id}/workspace.zip`)}
+                          href={withBase(withLang(`/api/v1/releases/${selectedRelease.id}/workspace.zip`))}
                           className="btn-secondary border-brand-500/40 text-brand-200 hover:bg-brand-500/15 px-3 py-1.5 text-xs"
-                          title="Als fertigen Projektordner (.zip inkl. .releasevault.json) herunterladen"
+                          title={tr('Als fertigen Projektordner (.zip inkl. .releasevault.json) herunterladen')}
                         >
                           <Download className="h-3.5 w-3.5" /> Workspace (.zip)
                         </a>
@@ -923,13 +924,13 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                               onClick={() => openDeployModal('deploy', selectedRelease)}
                               className="btn-success py-1.5 text-xs"
                             >
-                              <Rocket className="h-3.5 w-3.5" /> Commit auf Ziel
+                              <Rocket className="h-3.5 w-3.5" /> {tr('Commit auf Ziel')}
                             </button>
                             <button
                               onClick={() => openDeployModal('restore', selectedRelease)}
                               className="btn-secondary border-orange-500/40 text-orange-300 hover:bg-orange-500/10 py-1.5 text-xs"
                             >
-                              <RotateCcw className="h-3.5 w-3.5" /> 1-Klick-Restore
+                              <RotateCcw className="h-3.5 w-3.5" /> {tr('1-Klick-Restore')}
                             </button>
                           </>
                         )}
@@ -942,9 +943,9 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                               <button
                                 onClick={() => deleteOrArchiveRelease(selectedRelease)}
                                 className="btn-danger px-2.5 py-1.5 text-xs"
-                                title="Entwurf verwerfen und Archivdatei löschen"
+                                title={tr('Entwurf verwerfen und Archivdatei löschen')}
                               >
-                                <Trash2 className="h-3.5 w-3.5" /> Entwurf verwerfen
+                                <Trash2 className="h-3.5 w-3.5" /> {tr('Entwurf verwerfen')}
                               </button>
                             )
                           }
@@ -956,11 +957,11 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                                 className="btn-secondary px-2.5 py-1.5 text-xs text-red-300 hover:border-red-500/40 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-40"
                                 title={
                                   isProtected
-                                    ? 'Geschützt: Diese Version ist aktuell LIVE oder unmittelbares Rollback-Ziel'
-                                    : 'Nur .tar.gz-Archivdatei entfernen (Change-Notiz & Historie bleiben erhalten)'
+                                    ? tr('Geschützt: Diese Version ist aktuell LIVE oder unmittelbares Rollback-Ziel')
+                                    : tr('Nur .tar.gz-Archivdatei entfernen (Change-Notiz & Historie bleiben erhalten)')
                                 }
                               >
-                                <Trash2 className="h-3.5 w-3.5" /> Archiv bereinigen
+                                <Trash2 className="h-3.5 w-3.5" /> {tr('Archiv bereinigen')}
                               </button>
                             )
                           }
@@ -973,7 +974,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
 
                 {!canRelease && (
                   <div className="rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2 text-xs text-slate-400">
-                    Hinweis: Deine Rolle in diesem Projekt ist <strong>{project.effective_role}</strong>. Für produktive Commits, Restores oder Chocolatey-Repo-Pushes wird die Rolle <strong>releaser</strong> benötigt.
+                    {tr('Hinweis: Deine Rolle in diesem Projekt ist')} <strong>{project.effective_role}</strong>{tr('. Für produktive Commits, Restores oder Chocolatey-Repo-Pushes wird die Rolle')} <strong>releaser</strong> {tr('benötigt.')}
                   </div>
                 )}
 
@@ -987,23 +988,23 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
                             <h3 className="text-sm font-semibold text-white">
-                              Chocolatey-Paketierung {chocoInfo?.metadata ? `(${chocoInfo.metadata.id})` : ''}
+                              {tr('Chocolatey-Paketierung')} {chocoInfo?.metadata ? `(${chocoInfo.metadata.id})` : ''}
                             </h3>
                             {selectedRelease.choco_pushed_at && (
                               <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-500/30">
-                                ✓ Im Repo: v{selectedRelease.choco_package_version} ({fmtDate(selectedRelease.choco_pushed_at)})
+                                {tr('✓ Im Repo: v')}{selectedRelease.choco_package_version} ({fmtDate(selectedRelease.choco_pushed_at)})
                               </span>
                             )}
                           </div>
                           {chocoInfo?.detected && chocoInfo.metadata ? (
                             <p className="mt-0.5 text-xs text-slate-300">
-                              Quelle: <code className="text-orange-200">{chocoInfo.metadata.nuspec_path}</code>
+                              {tr('Quelle:')} <code className="text-orange-200">{chocoInfo.metadata.nuspec_path}</code>
                               {chocoInfo.metadata.title ? ` • ${chocoInfo.metadata.title}` : ''}
-                              {` • .nuspec-Version: ${chocoInfo.metadata.version || '–'}`}
+                              {tr` • .nuspec-Version: ${chocoInfo.metadata.version || '–'}`}
                             </p>
                           ) : (
                             <p className="mt-0.5 text-xs text-orange-200">
-                              Noch keine <code className="font-mono">.nuspec</code>- oder <code className="font-mono">.nupkg</code>-Datei in diesem Release gefunden. Lege im Projektordner eine <code className="font-mono">.nuspec</code> samt <code className="font-mono">tools\chocolateyInstall.ps1</code> ab.
+                              {tr('Noch keine')} <code className="font-mono">.nuspec</code>{tr('- oder')} <code className="font-mono">.nupkg</code>{tr('-Datei in diesem Release gefunden. Lege im Projektordner eine')} <code className="font-mono">.nuspec</code> {tr('samt')} <code className="font-mono">tools\chocolateyInstall.ps1</code> {tr('ab.')}
                             </p>
                           )}
                         </div>
@@ -1017,9 +1018,9 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                             }`,
                           )}
                           className="btn-secondary border-orange-500/40 text-orange-200 hover:bg-orange-500/15 px-3 py-1.5 text-xs"
-                          title="Generiert das fertige .nupkg-Paket direkt aus diesem Release zum Download"
+                          title={tr('Generiert das fertige .nupkg-Paket direkt aus diesem Release zum Download')}
                         >
-                          <Download className="h-3.5 w-3.5" /> .nupkg laden
+                          <Download className="h-3.5 w-3.5" /> {tr('.nupkg laden')}
                         </a>
                       )}
                     </div>
@@ -1029,7 +1030,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                         {chocoInfo.already_in_repo && chocoVersionInput.trim() === (chocoInfo.suggested_version || '') && (
                           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-orange-500/35 bg-orange-950/30 px-3 py-2 text-xs text-orange-200">
                             <span>
-                              ⚠ Version <code className="font-mono font-semibold">{chocoInfo.suggested_version}</code> liegt bereits im Chocolatey-Repo (Überschreib-Schutz <code className="font-mono">allowOverrideExistingPackageOnPush=false</code> aktiv).
+                              ⚠ Version <code className="font-mono font-semibold">{chocoInfo.suggested_version}</code> {tr('liegt bereits im Chocolatey-Repo (Überschreib-Schutz')} <code className="font-mono">allowOverrideExistingPackageOnPush=false</code> {tr('aktiv).')}
                             </span>
                             {!chocoInfo.metadata.is_prebuilt && chocoInfo.next_patch_version && (
                               <button
@@ -1037,7 +1038,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                                 onClick={() => setChocoVersionInput(chocoInfo.next_patch_version || '')}
                                 className="rounded bg-orange-500/20 px-2.5 py-1 font-mono text-[11px] font-semibold text-orange-100 ring-1 ring-orange-400/40 hover:bg-orange-500/30"
                               >
-                                → Version {chocoInfo.next_patch_version} übernehmen
+                                {tr('→ Version')} {chocoInfo.next_patch_version} {tr('übernehmen')}
                               </button>
                             )}
                           </div>
@@ -1046,7 +1047,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                         <div className="flex flex-wrap items-end justify-between gap-3">
                           <div className="flex flex-wrap items-center gap-2.5">
                             <div>
-                              <label className="mb-1 block text-[11px] text-slate-300">NuGet / Paket-Version für Push</label>
+                              <label className="mb-1 block text-[11px] text-slate-300">{tr('NuGet / Paket-Version für Push')}</label>
                               <input
                                 className="input w-36 py-1.5 font-mono text-xs"
                                 value={chocoVersionInput}
@@ -1056,7 +1057,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                               />
                             </div>
                             <div className="text-xs text-slate-400 pt-4">
-                              Ziel-Repo:{' '}
+                              {tr('Ziel-Repo:')}{' '}
                               <span className="font-mono text-slate-200">
                                 {chocoInfo.repo_url || 'http://choco.example.com/chocolatey'}
                               </span>
@@ -1072,10 +1073,10 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                             >
                               <Package className="h-4 w-4" />{' '}
                               {pushingChoco
-                                ? 'Baue .nupkg & pushe...'
+                                ? tr('Baue .nupkg & pushe...')
                                 : selectedRelease.choco_pushed_at
-                                ? 'Erneut bauen & ins Choco-Repo pushen'
-                                : 'Pack & Push ins Choco-Repo'}
+                                ? tr('Erneut bauen & ins Choco-Repo pushen')
+                                : tr('Pack & Push ins Choco-Repo')}
                             </button>
                           ) : (
                             <button
@@ -1083,7 +1084,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                               onClick={() => navigate('/users')}
                               className="btn-secondary border-orange-500/40 text-orange-200 text-xs"
                             >
-                              API-Key unter „Benutzer → Chocolatey Repo“ hinterlegen
+                              {tr('API-Key unter „Benutzer → Chocolatey Repo“ hinterlegen')}
                             </button>
                           )}
                         </div>
@@ -1094,17 +1095,17 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
 
                 {canRelease && targets.length === 0 && project.project_type !== 'chocolatey' && !chocoInfo?.detected && (
                   <div className="rounded-lg border border-orange-500/30 bg-orange-500/10 px-3 py-2 text-xs text-orange-200">
-                    Lege im Tab <strong>Zielsysteme</strong> zuerst ein Ziel (Linux/Windows Agent oder SSH) an, um Versionen zu veröffentlichen.
+                    {tr('Lege im Tab')} <strong>{tr('Zielsysteme')}</strong> {tr('zuerst ein Ziel (Linux/Windows Agent oder SSH) an, um Versionen zu veröffentlichen.')}
                   </div>
                 )}
 
                 {/* Change Note */}
                 <div>
                   <div className="mb-2 flex items-center justify-between">
-                    <h3 className="text-sm font-semibold text-white">Change-Notiz & Dokumentation</h3>
+                    <h3 className="text-sm font-semibold text-white">{tr('Change-Notiz & Dokumentation')}</h3>
                     {canWrite && !editingNote && (
                       <button onClick={() => setEditingNote(true)} className="text-xs text-brand-400 hover:underline inline-flex items-center gap-1">
-                        <Edit3 className="h-3.5 w-3.5" /> Bearbeiten
+                        <Edit3 className="h-3.5 w-3.5" /> {tr('Bearbeiten')}
                       </button>
                     )}
                   </div>
@@ -1115,21 +1116,21 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                         className="input"
                         value={noteSummary}
                         onChange={(e) => setNoteSummary(e.target.value)}
-                        placeholder="Kurzfassung"
+                        placeholder={tr('Kurzfassung')}
                       />
                       <textarea
                         className="input font-mono text-xs"
                         rows={8}
                         value={noteBody}
                         onChange={(e) => setNoteBody(e.target.value)}
-                        placeholder="Ausführliche Change-Notiz (Markdown)..."
+                        placeholder={tr('Ausführliche Change-Notiz (Markdown)...')}
                       />
                       <div className="flex justify-end gap-2">
                         <button onClick={() => setEditingNote(false)} className="btn-secondary text-xs">
-                          Abbrechen
+                          {tr('Abbrechen')}
                         </button>
                         <button onClick={saveChangeNote} className="btn-primary text-xs">
-                          <Check className="h-3.5 w-3.5" /> Notiz speichern
+                          <Check className="h-3.5 w-3.5" /> {tr('Notiz speichern')}
                         </button>
                       </div>
                     </div>
@@ -1137,7 +1138,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                     <div className="rounded-lg border border-slate-800 bg-slate-950/80 p-4">
                       <p className="mb-2 font-medium text-brand-200">{selectedRelease.change_summary}</p>
                       <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-slate-300">
-                        {selectedRelease.change_note || 'Keine ausführliche Change-Notiz hinterlegt.'}
+                        {selectedRelease.change_note || tr('Keine ausführliche Change-Notiz hinterlegt.')}
                       </pre>
                     </div>
                   )}
@@ -1148,16 +1149,16 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/60 px-4 py-3 text-xs">
                     <div className="flex items-center gap-4">
                       <span className="text-emerald-400 font-semibold">
-                        +{selectedRelease.diff_summary.added?.length || 0} neu
+                        +{selectedRelease.diff_summary.added?.length || 0} {tr('neu')}
                       </span>
                       <span className="text-orange-300 font-semibold">
-                        ~{selectedRelease.diff_summary.modified?.length || 0} geändert
+                        ~{selectedRelease.diff_summary.modified?.length || 0} {tr('geändert')}
                       </span>
                       <span className="text-red-400 font-semibold">
-                        -{selectedRelease.diff_summary.deleted?.length || 0} entfernt
+                        -{selectedRelease.diff_summary.deleted?.length || 0} {tr('entfernt')}
                       </span>
                       <span className="text-slate-500">
-                        ({selectedRelease.diff_summary.unchanged_count || 0} unverändert)
+                        ({selectedRelease.diff_summary.unchanged_count || 0} {tr('unverändert)')}
                       </span>
                     </div>
                     <button
@@ -1169,13 +1170,13 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                       }}
                       className="text-brand-400 hover:underline"
                     >
-                      Vollständigen Code-Diff öffnen →
+                      {tr('Vollständigen Code-Diff öffnen →')}
                     </button>
                   </div>
                 )}
               </div>
             ) : (
-              <div className="card py-12 text-center text-sm text-slate-500">Wähle links ein Release aus.</div>
+              <div className="card py-12 text-center text-sm text-slate-500">{tr('Wähle links ein Release aus.')}</div>
             )}
           </div>
         </div>
@@ -1186,9 +1187,9 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
         <div className="space-y-4">
           <div className="card flex flex-wrap items-center gap-3">
             <div className="flex-1 min-w-[200px]">
-              <label className="mb-1 block text-xs text-slate-400">Basis-Version (Alt)</label>
+              <label className="mb-1 block text-xs text-slate-400">{tr('Basis-Version (Alt)')}</label>
               <select className="input" value={diffFromId} onChange={(e) => setDiffFromId(e.target.value)}>
-                <option value="">(Leer / Initial-Stand)</option>
+                <option value="">{tr('(Leer / Initial-Stand)')}</option>
                 {releases.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.version_tag} – {r.change_summary.slice(0, 40)}
@@ -1197,7 +1198,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
               </select>
             </div>
             <div className="flex-1 min-w-[200px]">
-              <label className="mb-1 block text-xs text-slate-400">Ziel-Version (Neu)</label>
+              <label className="mb-1 block text-xs text-slate-400">{tr('Ziel-Version (Neu)')}</label>
               <select className="input" value={diffToId} onChange={(e) => setDiffToId(e.target.value)}>
                 {releases.map((r) => (
                   <option key={r.id} value={r.id}>
@@ -1212,7 +1213,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
               <div className="card max-h-[65vh] overflow-y-auto space-y-1 lg:col-span-4">
                 <h3 className="mb-2 text-xs font-semibold uppercase text-slate-400">
-                  Geänderte Dateien ({manifestDiff.added.length + manifestDiff.modified.length + manifestDiff.deleted.length})
+                  {tr('Geänderte Dateien (')}{manifestDiff.added.length + manifestDiff.modified.length + manifestDiff.deleted.length})
                 </h3>
                 {manifestDiff.added.map((f) => (
                   <button
@@ -1248,7 +1249,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                   </button>
                 ))}
                 {manifestDiff.added.length + manifestDiff.modified.length + manifestDiff.deleted.length === 0 && (
-                  <p className="py-4 text-xs text-slate-500">Keine Dateiunterschiede zwischen diesen Versionen.</p>
+                  <p className="py-4 text-xs text-slate-500">{tr('Keine Dateiunterschiede zwischen diesen Versionen.')}</p>
                 )}
               </div>
 
@@ -1263,7 +1264,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                       </span>
                     </div>
                     {selectedFileDiff.is_binary ? (
-                      <div className="p-6 text-sm text-slate-400">Binärdatei – kein Text-Diff verfügbar.</div>
+                      <div className="p-6 text-sm text-slate-400">{tr('Binärdatei – kein Text-Diff verfügbar.')}</div>
                     ) : (
                       <div className="font-mono text-xs">
                         {selectedFileDiff.lines.map((l, idx) => {
@@ -1292,7 +1293,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                   </div>
                 ) : (
                   <div className="p-10 text-center text-sm text-slate-500">
-                    Klicke links auf eine Datei, um den zeilengenauen Diff anzuzeigen.
+                    {tr('Klicke links auf eine Datei, um den zeilengenauen Diff anzuzeigen.')}
                   </div>
                 )}
               </div>
@@ -1306,11 +1307,11 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <p className="text-sm text-slate-400">
-              Ein Projekt kann beliebig viele Zielsysteme haben (z. B. Staging + Produktion, Linux/Windows Agent oder agentless SSH). Änderungen an Zielen und Shell-Hooks sind Administratoren vorbehalten.
+              {tr('Ein Projekt kann beliebig viele Zielsysteme haben (z. B. Staging + Produktion, Linux/Windows Agent oder agentless SSH). Änderungen an Zielen und Shell-Hooks sind Administratoren vorbehalten.')}
             </p>
             {canManageTargets && (
               <button onClick={openNewTarget} className="btn-primary">
-                <Plus className="h-4 w-4" /> Zielsystem hinzufügen
+                <Plus className="h-4 w-4" /> {tr('Zielsystem hinzufügen')}
               </button>
             )}
           </div>
@@ -1327,9 +1328,9 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                       {t.require_web_2fa && (
                         <span
                           className="rounded bg-orange-500/15 px-2 py-0.5 text-[11px] font-semibold text-orange-300 ring-1 ring-orange-500/30"
-                          title="Commit & Restore nur interaktiv über den Browser (Authelia 2FA) erlaubt"
+                          title={tr('Commit & Restore nur interaktiv über den Browser (Authelia 2FA) erlaubt')}
                         >
-                          🔒 2FA-Pflicht
+                          {tr('🔒 2FA-Pflicht')}
                         </span>
                       )}
                     </div>
@@ -1349,40 +1350,40 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
 
                 <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-950/60 p-3 text-xs">
                   <div>
-                    <span className="text-slate-500">Verbindung:</span>{' '}
+                    <span className="text-slate-500">{tr('Verbindung:')}</span>{' '}
                     <span className="text-slate-200">
                       {t.connection_type === 'agent' ? `Agent (${t.agent_name || '–'})` : `SSH (${t.ssh_user}@${t.ssh_host}:${t.ssh_port})`}
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-500">Auto-Rollback:</span>{' '}
+                    <span className="text-slate-500">{tr('Auto-Rollback:')}</span>{' '}
                     <span className={t.auto_rollback ? 'text-emerald-400' : 'text-orange-400'}>
-                      {t.auto_rollback ? 'Aktiviert' : 'Deaktiviert'}
+                      {t.auto_rollback ? tr('Aktiviert') : tr('Deaktiviert')}
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-500">Healthcheck:</span>{' '}
-                    <span className="text-slate-200">{t.healthcheck_type === 'none' ? 'Keiner' : `${t.healthcheck_type}: ${t.healthcheck_target}`}</span>
+                    <span className="text-slate-500">{tr('Healthcheck:')}</span>{' '}
+                    <span className="text-slate-200">{t.healthcheck_type === 'none' ? tr('Keiner') : `${t.healthcheck_type}: ${t.healthcheck_target}`}</span>
                     {t.healthcheck_type === 'http' && t.healthcheck_insecure_tls && (
-                      <span className="ml-1.5 rounded bg-orange-500/15 px-1.5 py-0.5 text-[10px] text-orange-300" title="TLS-Zertifikatsprüfung deaktiviert">
-                        ⚠ TLS-Skip
+                      <span className="ml-1.5 rounded bg-orange-500/15 px-1.5 py-0.5 text-[10px] text-orange-300" title={tr('TLS-Zertifikatsprüfung deaktiviert')}>
+                        {tr('⚠ TLS-Skip')}
                       </span>
                     )}
                   </div>
                   <div>
-                    <span className="text-slate-500">Behaltene Releases:</span> <span className="text-slate-200">{t.keep_releases}</span>
+                    <span className="text-slate-500">{tr('Behaltene Releases:')}</span> <span className="text-slate-200">{t.keep_releases}</span>
                   </div>
                   {t.connection_type === 'ssh' && (
                     <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-2">
                       <div className="truncate font-mono text-[11px]">
-                        <span className="font-sans text-slate-500">SSH-Host-Key:</span>{' '}
+                        <span className="font-sans text-slate-500">{tr('SSH-Host-Key:')}</span>{' '}
                         <span className={t.ssh_host_fingerprint ? 'text-emerald-300' : 'text-slate-400'}>
-                          {t.ssh_host_fingerprint || 'Wird beim 1. Connect gespeichert (TOFU)'}
+                          {t.ssh_host_fingerprint || tr('Wird beim 1. Connect gespeichert (TOFU)')}
                         </span>
                       </div>
                       {canManageTargets && t.ssh_host_fingerprint && (
                         <button onClick={() => resetTargetSSHKey(t)} className="text-[11px] text-orange-300 hover:underline">
-                          Key zurücksetzen
+                          {tr('Key zurücksetzen')}
                         </button>
                       )}
                     </div>
@@ -1392,7 +1393,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
             ))}
             {targets.length === 0 && (
               <div className="card col-span-full py-10 text-center text-sm text-slate-400">
-                Noch kein Zielsystem konfiguriert.
+                {tr('Noch kein Zielsystem konfiguriert.')}
               </div>
             )}
           </div>
@@ -1405,12 +1406,12 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
           <table className="w-full text-left text-sm">
             <thead className="border-b border-slate-800 text-xs uppercase text-slate-400">
               <tr>
-                <th className="py-2 pr-3">Aktion</th>
-                <th className="py-2 pr-3">Ziel</th>
+                <th className="py-2 pr-3">{tr('Aktion')}</th>
+                <th className="py-2 pr-3">{tr('Ziel')}</th>
                 <th className="py-2 pr-3">Version</th>
                 <th className="py-2 pr-3">Status</th>
-                <th className="py-2 pr-3">Auslöser & Grund</th>
-                <th className="py-2 pr-3">Zeit</th>
+                <th className="py-2 pr-3">{tr('Auslöser & Grund')}</th>
+                <th className="py-2 pr-3">{tr('Zeit')}</th>
                 <th className="py-2 text-right">Log</th>
               </tr>
             </thead>
@@ -1437,7 +1438,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                     <StatusBadge status={d.status} />
                     {d.drift_files?.length > 0 && (
                       <div className="mt-1 inline-flex items-center gap-1 text-[11px] text-orange-300">
-                        <ShieldAlert className="h-3 w-3" /> {d.drift_files.length} Drift-Dateien gesichert
+                        <ShieldAlert className="h-3 w-3" /> {d.drift_files.length} {tr('Drift-Dateien gesichert')}
                       </div>
                     )}
                   </td>
@@ -1445,7 +1446,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                     <div>{d.triggered_by_name}</div>
                     {d.reason && <div className="text-slate-500">{d.reason}</div>}
                     {d.pre_snapshot_backup && (
-                      <div className="font-mono text-[10px] text-slate-500">Pre-Snapshot: {d.pre_snapshot_backup}</div>
+                      <div className="font-mono text-[10px] text-slate-500">{tr('Pre-Snapshot:')} {d.pre_snapshot_backup}</div>
                     )}
                   </td>
                   <td className="py-3 pr-3 text-xs text-slate-400">
@@ -1462,7 +1463,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
               {deployments.length === 0 && (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-slate-400">
-                    Noch keine Deployments oder Restores durchgeführt.
+                    {tr('Noch keine Deployments oder Restores durchgeführt.')}
                   </td>
                 </tr>
               )}
@@ -1477,15 +1478,15 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
           <div className="card space-y-3 border-brand-500/30 bg-brand-950/15">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="font-semibold text-white">Projektstand herunterladen & lokal weiterarbeiten</h2>
+                <h2 className="font-semibold text-white">{tr('Projektstand herunterladen & lokal weiterarbeiten')}</h2>
                 <p className="text-sm text-slate-300">
-                  Teammitglieder mit <code>viewer</code>- oder <code>editor</code>-Berechtigung können hier den aktuellen Projektordner mit einem Klick herunterladen. Im ZIP sind <code>.releasevault.json</code>, <code>.releasevaultignore</code> und <code>ANTIGRAVITY_START.md</code> bereits fertig eingerichtet.
+                  {tr('Teammitglieder mit')} <code>viewer</code>{tr('- oder')} <code>editor</code>{tr('-Berechtigung können hier den aktuellen Projektordner mit einem Klick herunterladen. Im ZIP sind')} <code>.releasevault.json</code>, <code>.releasevaultignore</code> {tr('und')} <code>ANTIGRAVITY_START.md</code> {tr('bereits fertig eingerichtet.')}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
                 {hasDownloadableRelease && (
-                  <a href={withBase(`/api/v1/projects/${project.slug}/workspace.zip`)} className="btn-primary">
-                    <Download className="h-4 w-4" /> Aktuellen Workspace (.zip) laden
+                  <a href={withBase(withLang(`/api/v1/projects/${project.slug}/workspace.zip`))} className="btn-primary">
+                    <Download className="h-4 w-4" /> {tr('Aktuellen Workspace (.zip) laden')}
                   </a>
                 )}
                 <a href={withBase('/downloads/push_release.ps1')} className="btn-secondary">
@@ -1498,14 +1499,14 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
           <div className="card space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="font-semibold text-white">KI-Prompt & CLI-Befehle</h2>
+                <h2 className="font-semibold text-white">{tr('KI-Prompt & CLI-Befehle')}</h2>
                 <p className="text-sm text-slate-400">
-                  Kopiere diesen Kontext in deinen KI-Assistenten. Mit einem <code>editor</code>-API-Token kann ein Teamkollege Änderungen direkt als geprüften Entwurf einreichen – live geschaltet wird erst durch einen Berechtigten per „Commit“.
+                  {tr('Kopiere diesen Kontext in deinen KI-Assistenten. Mit einem')} <code>editor</code>{tr('-API-Token kann ein Teamkollege Änderungen direkt als geprüften Entwurf einreichen – live geschaltet wird erst durch einen Berechtigten per „Commit“.')}
                 </p>
               </div>
               <button onClick={() => copyText('ai', aiSnippet)} className="btn-primary">
                 {copied === 'ai' ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}{' '}
-                {copied === 'ai' ? 'Kopiert!' : 'Snippet kopieren'}
+                {copied === 'ai' ? tr('Kopiert!') : tr('Snippet kopieren')}
               </button>
             </div>
             <pre className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-200">
@@ -1520,7 +1521,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
           <div className="w-full max-w-lg rounded-xl border border-slate-700 bg-slate-900 p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-white">Projektstand als Entwurf nach {APP_NAME} pushen</h3>
+              <h3 className="text-lg font-semibold text-white">{tr('Projektstand als Entwurf nach')} {APP_NAME} {tr('pushen')}</h3>
               <button onClick={() => setShowUpload(false)} className="text-slate-400 hover:text-white">
                 <X className="h-5 w-5" />
               </button>
@@ -1538,7 +1539,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                     uploadMode === 'folder' ? 'bg-brand-600 text-onaccent' : 'text-slate-400 hover:text-white'
                   }`}
                 >
-                  <FolderOpen className="h-3.5 w-3.5" /> Projektordner wählen
+                  <FolderOpen className="h-3.5 w-3.5" /> {tr('Projektordner wählen')}
                 </button>
                 <button
                   type="button"
@@ -1551,14 +1552,14 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                     uploadMode === 'archive' ? 'bg-brand-600 text-onaccent' : 'text-slate-400 hover:text-white'
                   }`}
                 >
-                  <Upload className="h-3.5 w-3.5" /> .tar.gz-Archiv
+                  <Upload className="h-3.5 w-3.5" /> {tr('.tar.gz-Archiv')}
                 </button>
               </div>
 
               {uploadMode === 'folder' ? (
                 <div className="rounded-lg border border-brand-500/30 bg-slate-950/70 p-3 space-y-2">
                   <label className="block text-xs font-medium text-slate-200">
-                    Lokalen Arbeitsordner auswählen (z. B. deinen Projektordner) *
+                    {tr('Lokalen Arbeitsordner auswählen (z. B. deinen Projektordner) *')}
                   </label>
                   <input
                     type="file"
@@ -1568,7 +1569,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                     onChange={(e) => onSelectBrowserFolder(e.target.files)}
                   />
                   <p className="text-[11px] text-slate-400">
-                    Dein Browser beachtet automatisch <code>.releasevaultignore</code>, blockiert Secrets (<code>.env</code>, <code>*.key</code>, <code>*.sqlite</code>) und signiert alle Dateien per SHA-256 – ganz ohne Terminal!
+                    {tr('Dein Browser beachtet automatisch')} <code>.releasevaultignore</code>{tr(', blockiert Secrets (')}<code>.env</code>, <code>*.key</code>, <code>*.sqlite</code>{tr(') und signiert alle Dateien per SHA-256 – ganz ohne Terminal!')}
                   </p>
                   {packedSummary && (
                     <div className="rounded bg-emerald-500/15 px-2.5 py-1.5 font-mono text-xs text-emerald-300">
@@ -1578,7 +1579,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                 </div>
               ) : (
                 <div>
-                  <label className="mb-1 block text-xs text-slate-300">Release-Archiv (.tar.gz) *</label>
+                  <label className="mb-1 block text-xs text-slate-300">{tr('Release-Archiv (.tar.gz) *')}</label>
                   <input
                     type="file"
                     accept=".tar.gz,.tgz"
@@ -1589,23 +1590,23 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
               )}
 
               <div>
-                <label className="mb-1 block text-xs text-slate-300">Versions-Tag (leer = Zeitstempel)</label>
+                <label className="mb-1 block text-xs text-slate-300">{tr('Versions-Tag (leer = Zeitstempel)')}</label>
                 <input className="input font-mono" value={upVersion} onChange={(e) => setUpVersion(e.target.value)} placeholder="z. B. v1.2.0" />
               </div>
               <div>
-                <label className="mb-1 block text-xs text-slate-300">Kurzfassung</label>
-                <input className="input" value={upSummary} onChange={(e) => setUpSummary(e.target.value)} placeholder="Was wurde geändert?" />
+                <label className="mb-1 block text-xs text-slate-300">{tr('Kurzfassung')}</label>
+                <input className="input" value={upSummary} onChange={(e) => setUpSummary(e.target.value)} placeholder={tr('Was wurde geändert?')} />
               </div>
               <div>
-                <label className="mb-1 block text-xs text-slate-300">Change-Notiz (Markdown)</label>
-                <textarea className="input font-mono text-xs" rows={4} value={upNote} onChange={(e) => setUpNote(e.target.value)} placeholder="## Änderungen&#10;- ..." />
+                <label className="mb-1 block text-xs text-slate-300">{tr('Change-Notiz (Markdown)')}</label>
+                <textarea className="input font-mono text-xs" rows={4} value={upNote} onChange={(e) => setUpNote(e.target.value)} placeholder={tr('## Änderungen\n- ...')} />
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowUpload(false)} className="btn-secondary">
-                  Abbrechen
+                  {tr('Abbrechen')}
                 </button>
                 <button type="submit" disabled={uploading || packingFolder || !upFile} className="btn-primary">
-                  {uploading ? 'Lade hoch...' : packingFolder ? 'Prüfe Ordner...' : 'Als Entwurf einreichen'}
+                  {uploading ? tr('Lade hoch...') : packingFolder ? tr('Prüfe Ordner...') : tr('Als Entwurf einreichen')}
                 </button>
               </div>
             </form>
@@ -1620,8 +1621,8 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-lg font-semibold text-white">
                 {deployModal.action === 'restore'
-                  ? `1-Klick-Restore auf ${deployModal.release.version_tag}`
-                  : `Commit ${deployModal.release.version_tag} auf Zielsystem`}
+                  ? tr`1-Klick-Restore auf ${deployModal.release.version_tag}`
+                  : tr`Commit ${deployModal.release.version_tag} auf Zielsystem`}
               </h3>
               <button onClick={() => setDeployModal(null)} className="text-slate-400 hover:text-white">
                 <X className="h-5 w-5" />
@@ -1629,30 +1630,30 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
             </div>
             <form onSubmit={submitDeploy} className="space-y-3.5">
               <div>
-                <label className="mb-1 block text-xs text-slate-300">Zielsystem auswählen *</label>
+                <label className="mb-1 block text-xs text-slate-300">{tr('Zielsystem auswählen *')}</label>
                 <select className="input" value={chosenTargetId} onChange={(e) => setChosenTargetId(e.target.value)} required>
                   {targets.map((t) => (
                     <option key={t.id} value={t.id}>
-                      {t.name} ({t.environment} • {t.strategy}) – Aktiv: {t.active_version_tag || 'keine'}
+                      {t.name} ({t.environment} • {t.strategy}{tr(') – Aktiv:')} {t.active_version_tag || 'keine'}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs text-slate-300">Notiz / Grund (für Audit-Historie)</label>
+                <label className="mb-1 block text-xs text-slate-300">{tr('Notiz / Grund (für Audit-Historie)')}</label>
                 <input
                   className="input"
                   value={deployReason}
                   onChange={(e) => setDeployReason(e.target.value)}
-                  placeholder={deployModal.action === 'restore' ? 'Warum wird zurückgerollt?' : 'Freigabe nach Prüfung'}
+                  placeholder={deployModal.action === 'restore' ? tr('Warum wird zurückgerollt?') : tr('Freigabe nach Prüfung')}
                 />
               </div>
               <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-xs text-slate-400">
-                Das Zielsystem prüft vor dem Umschalten alle SHA-256-Prüfsummen und schaltet bei fehlgeschlagenem Healthcheck automatisch zurück.
+                {tr('Das Zielsystem prüft vor dem Umschalten alle SHA-256-Prüfsummen und schaltet bei fehlgeschlagenem Healthcheck automatisch zurück.')}
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setDeployModal(null)} className="btn-secondary">
-                  Abbrechen
+                  {tr('Abbrechen')}
                 </button>
                 <button
                   type="submit"
@@ -1660,10 +1661,10 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                   className={deployModal.action === 'restore' ? 'btn-danger' : 'btn-success'}
                 >
                   {triggering
-                    ? 'Starte...'
+                    ? tr('Starte...')
                     : deployModal.action === 'restore'
-                      ? 'Jetzt wiederherstellen'
-                      : 'Jetzt produktiv committen'}
+                      ? tr('Jetzt wiederherstellen')
+                      : tr('Jetzt produktiv committen')}
                 </button>
               </div>
             </form>
@@ -1677,7 +1678,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-slate-700 bg-slate-900 p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-lg font-semibold text-white">
-                {editingTarget ? `Zielsystem bearbeiten: ${editingTarget.name}` : 'Neues Zielsystem konfigurieren'}
+                {editingTarget ? tr`Zielsystem bearbeiten: ${editingTarget.name}` : tr('Neues Zielsystem konfigurieren')}
               </h3>
               <button onClick={() => setShowTargetModal(false)} className="text-slate-400 hover:text-white">
                 <X className="h-5 w-5" />
@@ -1690,43 +1691,43 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                   <input className="input" value={tForm.name} onChange={(e) => setTForm({ ...tForm, name: e.target.value })} required />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-slate-300">Umgebung</label>
+                  <label className="mb-1 block text-xs text-slate-300">{tr('Umgebung')}</label>
                   <select className="input" value={tForm.environment} onChange={(e) => setTForm({ ...tForm, environment: e.target.value })}>
-                    <option value="production">Produktion</option>
+                    <option value="production">{tr('Produktion')}</option>
                     <option value="staging">Staging / Test</option>
-                    <option value="dev">Entwicklung</option>
-                    <option value="config">Server-Konfiguration</option>
+                    <option value="dev">{tr('Entwicklung')}</option>
+                    <option value="config">{tr('Server-Konfiguration')}</option>
                   </select>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs text-slate-300">Verbindungsart</label>
+                  <label className="mb-1 block text-xs text-slate-300">{tr('Verbindungsart')}</label>
                   <select
                     className="input"
                     value={tForm.connection_type}
                     onChange={(e) => setTForm({ ...tForm, connection_type: e.target.value as any })}
                   >
-                    <option value="agent">Vault-Agent (Linux & Windows)</option>
+                    <option value="agent">{tr('Vault-Agent (Linux & Windows)')}</option>
                     <option value="ssh">Agentless SSH / SFTP (Linux)</option>
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-slate-300">Deploy- & Restore-Strategie</label>
+                  <label className="mb-1 block text-xs text-slate-300">{tr('Deploy- & Restore-Strategie')}</label>
                   <select className="input" value={tForm.strategy} onChange={(e) => setTForm({ ...tForm, strategy: e.target.value as any })}>
-                    <option value="symlink">symlink (Empfohlen: atomarer Switch + releases/ + shared/)</option>
-                    <option value="mirror_snapshot">mirror_snapshot (Starre Pfade/Konfigs + Pflicht-Pre-Snapshot)</option>
-                    <option value="docker_compose">docker_compose (Atomarer Switch + docker compose up)</option>
+                    <option value="symlink">{tr('symlink (Empfohlen: atomarer Switch + releases/ + shared/)')}</option>
+                    <option value="mirror_snapshot">{tr('mirror_snapshot (Starre Pfade/Konfigs + Pflicht-Pre-Snapshot)')}</option>
+                    <option value="docker_compose">{tr('docker_compose (Atomarer Switch + docker compose up)')}</option>
                   </select>
                 </div>
               </div>
 
               {tForm.connection_type === 'agent' ? (
                 <div>
-                  <label className="mb-1 block text-xs text-slate-300">Zugewiesener Agent</label>
+                  <label className="mb-1 block text-xs text-slate-300">{tr('Zugewiesener Agent')}</label>
                   <select className="input" value={tForm.agent_id} onChange={(e) => setTForm({ ...tForm, agent_id: e.target.value })}>
-                    <option value="">-- Agent wählen --</option>
+                    <option value="">{tr('-- Agent wählen --')}</option>
                     {agents.map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.name} ({a.online ? 'Online' : 'Offline'} {a.os ? `• ${a.os}/${a.arch}` : ''})
@@ -1738,28 +1739,28 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                 <div className="grid grid-cols-3 gap-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
                   <input className="input" value={tForm.ssh_host} onChange={(e) => setTForm({ ...tForm, ssh_host: e.target.value })} placeholder="Host / IP" required />
                   <input type="number" className="input" value={tForm.ssh_port} onChange={(e) => setTForm({ ...tForm, ssh_port: Number(e.target.value) })} placeholder="22" />
-                  <input className="input" value={tForm.ssh_user} onChange={(e) => setTForm({ ...tForm, ssh_user: e.target.value })} placeholder="SSH User" required />
+                  <input className="input" value={tForm.ssh_user} onChange={(e) => setTForm({ ...tForm, ssh_user: e.target.value })} placeholder={tr('SSH User')} required />
                   <select className="input" value={tForm.ssh_auth_type} onChange={(e) => setTForm({ ...tForm, ssh_auth_type: e.target.value as any })}>
-                    <option value="key">SSH Private Key (PEM)</option>
-                    <option value="password">SSH Passwort</option>
+                    <option value="key">{tr('SSH Private Key (PEM)')}</option>
+                    <option value="password">{tr('SSH Passwort')}</option>
                   </select>
                   <textarea
                     className="input col-span-2 font-mono text-xs"
                     rows={2}
                     value={tForm.ssh_secret}
                     onChange={(e) => setTForm({ ...tForm, ssh_secret: e.target.value })}
-                    placeholder={editingTarget?.has_ssh_secret ? '(leer lassen = unverändert)' : 'Private Key oder Passwort'}
+                    placeholder={editingTarget?.has_ssh_secret ? tr('(leer lassen = unverändert)') : tr('Private Key oder Passwort')}
                   />
                   <div className="col-span-3">
                     <label className="mb-1 block text-[11px] text-slate-400">
-                      SSH-Host-Key-Fingerprint (optional vorab pinnen im Format <code className="font-mono">SHA256:...</code> – leer lassen für TOFU)
+                      {tr('SSH-Host-Key-Fingerprint (optional vorab pinnen im Format')} <code className="font-mono">SHA256:...</code> {tr('– leer lassen für TOFU)')}
                     </label>
                     <div className="flex gap-2">
                       <input
                         className="input font-mono text-xs"
                         value={tForm.ssh_host_fingerprint}
                         onChange={(e) => setTForm({ ...tForm, ssh_host_fingerprint: e.target.value })}
-                        placeholder="z. B. SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU"
+                        placeholder={tr('z. B. SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU')}
                       />
                       {editingTarget?.ssh_host_fingerprint && (
                         <button
@@ -1767,7 +1768,7 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                           onClick={() => resetTargetSSHKey(editingTarget)}
                           className="btn-secondary shrink-0 px-2.5 py-1 text-xs text-orange-300"
                         >
-                          Key zurücksetzen
+                          {tr('Key zurücksetzen')}
                         </button>
                       )}
                     </div>
@@ -1776,44 +1777,44 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
               )}
 
               <div>
-                <label className="mb-1 block text-xs text-slate-300">Deploy-Zielpfad auf dem Server *</label>
+                <label className="mb-1 block text-xs text-slate-300">{tr('Deploy-Zielpfad auf dem Server *')}</label>
                 <input className="input font-mono" value={tForm.deploy_root} onChange={(e) => setTForm({ ...tForm, deploy_root: e.target.value })} required />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs text-slate-300">Shared-Pfade (symlink, kommagetrennt)</label>
+                  <label className="mb-1 block text-xs text-slate-300">{tr('Shared-Pfade (symlink, kommagetrennt)')}</label>
                   <input className="input font-mono text-xs" value={tForm.shared_paths} onChange={(e) => setTForm({ ...tForm, shared_paths: e.target.value })} />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-slate-300">Geschützte Pfade (mirror_snapshot)</label>
+                  <label className="mb-1 block text-xs text-slate-300">{tr('Geschützte Pfade (mirror_snapshot)')}</label>
                   <input className="input font-mono text-xs" value={tForm.protected_paths} onChange={(e) => setTForm({ ...tForm, protected_paths: e.target.value })} />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs text-slate-300">Pre-Switch-Befehl (optional)</label>
-                  <input className="input font-mono text-xs" value={tForm.pre_switch_cmd} onChange={(e) => setTForm({ ...tForm, pre_switch_cmd: e.target.value })} placeholder="z. B. npm ci --omit=dev" />
+                  <label className="mb-1 block text-xs text-slate-300">{tr('Pre-Switch-Befehl (optional)')}</label>
+                  <input className="input font-mono text-xs" value={tForm.pre_switch_cmd} onChange={(e) => setTForm({ ...tForm, pre_switch_cmd: e.target.value })} placeholder={tr('z. B. npm ci --omit=dev')} />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-slate-300">Post-Switch-Befehl (optional)</label>
-                  <input className="input font-mono text-xs" value={tForm.post_switch_cmd} onChange={(e) => setTForm({ ...tForm, post_switch_cmd: e.target.value })} placeholder="z. B. systemctl reload nginx" />
+                  <label className="mb-1 block text-xs text-slate-300">{tr('Post-Switch-Befehl (optional)')}</label>
+                  <input className="input font-mono text-xs" value={tForm.post_switch_cmd} onChange={(e) => setTForm({ ...tForm, post_switch_cmd: e.target.value })} placeholder={tr('z. B. systemctl reload nginx')} />
                 </div>
               </div>
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs text-slate-300">Healthcheck</label>
+                  <label className="mb-1 block text-xs text-slate-300">{tr('Healthcheck')}</label>
                   <select className="input" value={tForm.healthcheck_type} onChange={(e) => setTForm({ ...tForm, healthcheck_type: e.target.value as any })}>
-                    <option value="none">Keiner</option>
+                    <option value="none">{tr('Keiner')}</option>
                     <option value="http">HTTP 2xx/3xx URL</option>
                     <option value="tcp">TCP Host:Port</option>
-                    <option value="command">Shell-Befehl</option>
+                    <option value="command">{tr('Shell-Befehl')}</option>
                   </select>
                 </div>
                 <div className="col-span-2">
-                  <label className="mb-1 block text-xs text-slate-300">Healthcheck-Ziel (URL / Port / Befehl)</label>
+                  <label className="mb-1 block text-xs text-slate-300">{tr('Healthcheck-Ziel (URL / Port / Befehl)')}</label>
                   <input className="input font-mono text-xs" value={tForm.healthcheck_target} onChange={(e) => setTForm({ ...tForm, healthcheck_target: e.target.value })} placeholder="http://127.0.0.1:3000/health" />
                 </div>
               </div>
@@ -1826,11 +1827,11 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                       checked={tForm.healthcheck_insecure_tls}
                       onChange={(e) => setTForm({ ...tForm, healthcheck_insecure_tls: e.target.checked })}
                     />
-                    <span>TLS-Zertifikatsprüfung überspringen (nur für lokale Self-Signed-/Localhost-HTTPS-Endpunkte)</span>
+                    <span>{tr('TLS-Zertifikatsprüfung überspringen (nur für lokale Self-Signed-/Localhost-HTTPS-Endpunkte)')}</span>
                   </label>
                   {tForm.healthcheck_insecure_tls && (
                     <p className="mt-1.5 text-[11px] text-orange-300">
-                      ⚠ Warnung: Deaktivierte Zertifikatsprüfung schwächt den MITM-Schutz beim Healthcheck (wird im Audit-Log protokolliert). Für öffentliche Domains deaktiviert lassen.
+                      {tr('⚠ Warnung: Deaktivierte Zertifikatsprüfung schwächt den MITM-Schutz beim Healthcheck (wird im Audit-Log protokolliert). Für öffentliche Domains deaktiviert lassen.')}
                     </p>
                   )}
                 </div>
@@ -1839,10 +1840,10 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
               <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
                 <label className="flex items-center gap-2 text-xs text-slate-200">
                   <input type="checkbox" checked={tForm.auto_rollback} onChange={(e) => setTForm({ ...tForm, auto_rollback: e.target.checked })} />
-                  <strong>Automatisches Rollback</strong> bei Fehler oder fehlgeschlagenem Healthcheck
+                  <strong>{tr('Automatisches Rollback')}</strong> {tr('bei Fehler oder fehlgeschlagenem Healthcheck')}
                 </label>
                 <div className="flex items-center gap-2 text-xs text-slate-300">
-                  <span>Releases behalten:</span>
+                  <span>{tr('Releases behalten:')}</span>
                   <input type="number" className="input w-20 py-1" min={2} max={100} value={tForm.keep_releases} onChange={(e) => setTForm({ ...tForm, keep_releases: Number(e.target.value) })} />
                 </div>
               </div>
@@ -1856,9 +1857,9 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                     onChange={(e) => setTForm({ ...tForm, require_web_2fa: e.target.checked })}
                   />
                   <span>
-                    <strong className="text-orange-300">🔒 Interaktive 2FA-Web-Freigabe erzwingen (Tier-0-Schutz)</strong>
+                    <strong className="text-orange-300">{tr('🔒 Interaktive 2FA-Web-Freigabe erzwingen (Tier-0-Schutz)')}</strong>
                     <span className="mt-0.5 block text-slate-400">
-                      API-Tokens dürfen weiterhin Entwürfe hochladen, aber produktive Commits & Restores auf diesem Zielsystem erfordern zwingend eine aktive Browser-Sitzung hinter Authelia 2FA.
+                      {tr('API-Tokens dürfen weiterhin Entwürfe hochladen, aber produktive Commits & Restores auf diesem Zielsystem erfordern zwingend eine aktive Browser-Sitzung hinter Authelia 2FA.')}
                     </span>
                   </span>
                 </label>
@@ -1866,10 +1867,10 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
 
               <div className="flex justify-end gap-2 pt-3">
                 <button type="button" onClick={() => setShowTargetModal(false)} className="btn-secondary">
-                  Abbrechen
+                  {tr('Abbrechen')}
                 </button>
                 <button type="submit" className="btn-primary">
-                  Zielsystem speichern
+                  {tr('Zielsystem speichern')}
                 </button>
               </div>
             </form>
@@ -1882,34 +1883,34 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
           <div className="w-full max-w-lg rounded-xl border border-slate-700 bg-slate-900 p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-white">Projekt & Kategorie bearbeiten</h3>
+              <h3 className="text-lg font-semibold text-white">{tr('Projekt & Kategorie bearbeiten')}</h3>
               <button onClick={() => setShowEditProject(false)} className="text-slate-400 hover:text-white">
                 <X className="h-5 w-5" />
               </button>
             </div>
             <form onSubmit={saveEditProject} className="space-y-3.5">
               <div>
-                <label className="mb-1 block text-xs text-slate-300">Projektname *</label>
+                <label className="mb-1 block text-xs text-slate-300">{tr('Projektname *')}</label>
                 <input className="input" value={epName} onChange={(e) => setEpName(e.target.value)} required />
               </div>
               <div>
-                <label className="mb-1 block text-xs text-slate-300">Kategorie (steuert die Gruppierung in der Übersicht) *</label>
+                <label className="mb-1 block text-xs text-slate-300">{tr('Kategorie (steuert die Gruppierung in der Übersicht) *')}</label>
                 <select className="input" value={epType} onChange={(e) => setEpType(e.target.value)}>
-                  <option value="web">Web (Webseite / PHP / Node / Python)</option>
-                  <option value="scripts">Scripts (PowerShell / Bash / Automatisierung)</option>
-                  <option value="chocolatey">Chocolatey (Software-Paketierung & Repo-Push)</option>
+                  <option value="web">{tr('Web (Webseite / PHP / Node / Python)')}</option>
+                  <option value="scripts">{tr('Scripts (PowerShell / Bash / Automatisierung)')}</option>
+                  <option value="chocolatey">{tr('Chocolatey (Software-Paketierung & Repo-Push)')}</option>
                   <option value="docker">Docker (Container / Docker Compose)</option>
-                  <option value="dotnet">DOTNET (.NET / C# / Native App)</option>
-                  <option value="iis">IIS (Windows Server / ASP.NET Webroot)</option>
-                  <option value="config">Config & Doku (Server-Konfigs / Dokumentation)</option>
+                  <option value="dotnet">{tr('DOTNET (.NET / C# / Native App)')}</option>
+                  <option value="iis">{tr('IIS (Windows Server / ASP.NET Webroot)')}</option>
+                  <option value="config">{tr('Config & Doku (Server-Konfigs / Dokumentation)')}</option>
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs text-slate-300">Beschreibung</label>
+                <label className="mb-1 block text-xs text-slate-300">{tr('Beschreibung')}</label>
                 <textarea className="input" rows={2} value={epDesc} onChange={(e) => setEpDesc(e.target.value)} />
               </div>
               <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3 space-y-2.5">
-                <p className="text-xs font-medium text-slate-400">Optionale Git-Anbindung</p>
+                <p className="text-xs font-medium text-slate-400">{tr('Optionale Git-Anbindung')}</p>
                 <input className="input" value={epGitURL} onChange={(e) => setEpGitURL(e.target.value)} placeholder="https://github.com/org/repo.git" />
                 <div className="grid grid-cols-2 gap-2">
                   <input className="input" value={epGitBranch} onChange={(e) => setEpGitBranch(e.target.value)} placeholder="main" />
@@ -1918,16 +1919,16 @@ Vorgehen für KI-Assistenten (Windows mit PowerShell 7):
                     className="input"
                     value={epGitToken}
                     onChange={(e) => setEpGitToken(e.target.value)}
-                    placeholder={project.has_git_token ? 'Leer = Token behalten' : 'Git Token (optional)'}
+                    placeholder={project.has_git_token ? tr('Leer = Token behalten') : 'Git Token (optional)'}
                   />
                 </div>
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowEditProject(false)} className="btn-secondary">
-                  Abbrechen
+                  {tr('Abbrechen')}
                 </button>
                 <button type="submit" disabled={savingProject} className="btn-primary">
-                  {savingProject ? 'Speichere...' : 'Speichern'}
+                  {savingProject ? tr('Speichere...') : tr('Speichern')}
                 </button>
               </div>
             </form>

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-ReleaseVault Zero-Dependency Python CLI Helper (für KI-Agenten & lokale Ordner).
+ReleaseVault zero-dependency Python CLI helper (for AI agents & local folders).
 
-Verwendung:
-  python push_release.py diff --dir ./mein-projekt --server https://rv.example.com --project mein-projekt --token rvt_...
-  python push_release.py push --dir ./mein-projekt --server https://rv.example.com --project mein-projekt --token rvt_... \
-      --version v1.2.0 --summary "Fix Login-Redirect" --note "## Änderungen\n- Login-Redirect korrigiert"
+Usage:
+  python push_release.py diff --dir ./my-project --server https://rv.example.com --project my-project --token rvt_...
+  python push_release.py push --dir ./my-project --server https://rv.example.com --project my-project --token rvt_... \
+      --version v1.2.0 --summary "Fix login redirect" --note "## Changes\n- Fixed login redirect"
 """
 
 import argparse
@@ -13,6 +13,7 @@ import fnmatch
 import hashlib
 import io
 import json
+import locale
 import os
 import re
 import posixpath
@@ -25,6 +26,15 @@ import urllib.error
 import urllib.request
 import uuid
 from datetime import datetime, timezone
+
+# Messages follow the language of the system: German or English
+_LANG = os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or (locale.getlocale()[0] or "")
+GERMAN = _LANG.lower().startswith(("de", "german"))
+
+
+def tr(de: str, en: str) -> str:
+    return de if GERMAN else en
+
 
 EMBEDDED_MANIFEST_NAME = ".releasevault-manifest.json"
 DEFAULT_IGNORES = [
@@ -135,7 +145,7 @@ def build_manifest(root_dir: str, extra_ignore: list[str], allow_secrets: bool =
             if match_any(rel, patterns):
                 continue
             if not allow_secrets and match_any(rel, SECRET_GUARD):
-                raise SystemExit(f"SICHERHEITS-STOPP: '{rel}' ist nicht in .releasevaultignore ausgeschlossen.")
+                raise SystemExit(tr(f"SICHERHEITS-STOPP: '{rel}' ist nicht in .releasevaultignore ausgeschlossen.", f"SECURITY STOP: '{rel}' is not excluded in .releasevaultignore."))
             full = os.path.join(dirpath, fname)
             st = os.lstat(full)
             if os.path.islink(full):
@@ -216,7 +226,7 @@ def load_local_config(root_dir: str, server: str, project: str) -> tuple[str, st
     proj = project or cfg.get("project") or ""
     extra_ignore = cfg.get("ignore") or []
     if not srv or not proj:
-        raise SystemExit("Fehler: --server und --project (oder .releasevault.json) erforderlich.")
+        raise SystemExit(tr("Fehler: --server und --project (oder .releasevault.json) erforderlich.", "Error: --server and --project (or .releasevault.json) required."))
     return srv, proj, extra_ignore
 
 
@@ -243,7 +253,7 @@ def cmd_diff(args):
     srv, proj, extra_ignore = load_local_config(args.dir, args.server, args.project)
     token = args.token or os.environ.get("RV_TOKEN", "")
     if not token:
-        raise SystemExit("Fehler: --token oder RV_TOKEN erforderlich.")
+        raise SystemExit(tr("Fehler: --token oder RV_TOKEN erforderlich.", "Error: --token or RV_TOKEN required."))
     local_m = build_manifest(args.dir, extra_ignore, args.allow_secrets)
 
     req = urllib.request.Request(
@@ -262,7 +272,7 @@ def cmd_diff(args):
     deleted = [p for p in old_map if p not in new_map]
 
     prev = data.get("version_tag") or "(erstes Release)"
-    print(f"Vergleich gegen {prev}: +{len(added)} neu, ~{len(modified)} geändert, -{len(deleted)} entfernt")
+    print(tr(f"Vergleich gegen {prev}: +{len(added)} neu, ~{len(modified)} geändert, -{len(deleted)} entfernt", f"Compared with {prev}: +{len(added)} new, ~{len(modified)} changed, -{len(deleted)} removed"))
     for p in sorted(added):
         print(f"  + {p}")
     for p in sorted(modified):
@@ -275,7 +285,7 @@ def cmd_push(args):
     srv, proj, extra_ignore = load_local_config(args.dir, args.server, args.project)
     token = args.token or os.environ.get("RV_TOKEN", "")
     if not token:
-        raise SystemExit("Fehler: --token oder RV_TOKEN erforderlich.")
+        raise SystemExit(tr("Fehler: --token oder RV_TOKEN erforderlich.", "Error: --token or RV_TOKEN required."))
 
     note = args.note or ""
     if args.note_file:
@@ -296,7 +306,7 @@ def cmd_push(args):
     except Exception:
         pass
 
-    print(f"Paketiert: {manifest['total_files']} Dateien, {len(archive_bytes)/1024:.1f} KB (SHA-256: {archive_sha[:12]}...)")
+    print(tr(f"Paketiert: {manifest['total_files']} Dateien, {len(archive_bytes)/1024:.1f} KB (SHA-256: {archive_sha[:12]}...)", f"Packed: {manifest['total_files']} files, {len(archive_bytes)/1024:.1f} KB (SHA-256: {archive_sha[:12]}...)"))
 
     body, content_type = encode_multipart(
         {
@@ -325,11 +335,11 @@ def cmd_push(args):
             res = json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         err_body = e.read().decode("utf-8", errors="replace")
-        raise SystemExit(f"Upload fehlgeschlagen (HTTP {e.code}): {err_body}")
+        raise SystemExit(tr(f"Upload fehlgeschlagen (HTTP {e.code}): {err_body}", f"Upload failed (HTTP {e.code}): {err_body}"))
 
     rel = res.get("release", {})
-    print(f"Entwurf erfolgreich erstellt: {rel.get('version_tag')} (ID: {rel.get('id')}, Status: {rel.get('status')})")
-    print(f"Review-URL: {res.get('review_url')}")
+    print(tr(f"Entwurf erfolgreich erstellt: {rel.get('version_tag')} (ID: {rel.get('id')}, Status: {rel.get('status')})", f"Draft created: {rel.get('version_tag')} (ID: {rel.get('id')}, status: {rel.get('status')})"))
+    print(tr(f"Review-URL: {res.get('review_url')}", f"Review URL: {res.get('review_url')}"))
 
 
 def cmd_create(args):
@@ -337,9 +347,9 @@ def cmd_create(args):
     srv = (args.server or os.environ.get("RV_SERVER_URL") or "").rstrip("/")
     token = args.token or os.environ.get("RV_TOKEN", "")
     if not srv or not token:
-        raise SystemExit("Fehler: --server und --token (oder RV_SERVER_URL und RV_TOKEN) erforderlich.")
+        raise SystemExit(tr("Fehler: --server und --token (oder RV_SERVER_URL und RV_TOKEN) erforderlich.", "Error: --server and --token (or RV_SERVER_URL and RV_TOKEN) required."))
     if os.path.exists(cfg_path):
-        raise SystemExit(f"Der Ordner gehört bereits zu einem Projekt: {cfg_path}")
+        raise SystemExit(tr(f"Der Ordner gehört bereits zu einem Projekt: {cfg_path}", f"The folder already belongs to a project: {cfg_path}"))
     req = urllib.request.Request(
         f"{srv}/api/v1/client/projects",
         data=json.dumps({"name": args.name, "slug": args.project, "project_type": args.type}).encode("utf-8"),
@@ -350,10 +360,11 @@ def cmd_create(args):
         with urllib.request.urlopen(req, context=make_ssl_context(args.insecure)) as resp:
             slug = json.loads(resp.read().decode("utf-8"))["project"]["slug"]
     except urllib.error.HTTPError as e:
-        raise SystemExit(f"Anlegen fehlgeschlagen (HTTP {e.code}): {e.read().decode('utf-8', errors='replace')}")
+        detail = e.read().decode('utf-8', errors='replace')
+        raise SystemExit(tr(f"Anlegen fehlgeschlagen (HTTP {e.code}): {detail}", f"Creating failed (HTTP {e.code}): {detail}"))
     with open(cfg_path, "w", encoding="utf-8") as f:
         json.dump({"server_url": srv, "project": slug}, f, indent=2)
-    print(f"Projekt angelegt: {srv}/projects/{slug}")
+    print(tr(f"Projekt angelegt: {srv}/projects/{slug}", f"Project created: {srv}/projects/{slug}"))
 
 
 def main():
@@ -362,20 +373,20 @@ def main():
 
     for name in ("create", "diff", "push"):
         sp = sub.add_parser(name)
-        sp.add_argument("--dir", default=".", help="Projektordner")
+        sp.add_argument("--dir", default=".", help=tr("Projektordner", "project folder"))
         sp.add_argument("--server", default="", help="ReleaseVault URL")
-        sp.add_argument("--project", default="", help="Projekt-Slug")
-        sp.add_argument("--token", default="", help="API-Token (oder RV_TOKEN)")
-        sp.add_argument("--insecure", action="store_true", help="Selbstsignierte Zertifikate erlauben")
-        sp.add_argument("--allow-secrets", action="store_true", help="Dateien wie .env oder *.key trotzdem hochladen")
+        sp.add_argument("--project", default="", help=tr("Projekt-Slug", "project slug"))
+        sp.add_argument("--token", default="", help=tr("API-Token (oder RV_TOKEN)", "API token (or RV_TOKEN)"))
+        sp.add_argument("--insecure", action="store_true", help=tr("Selbstsignierte Zertifikate erlauben", "allow self-signed certificates"))
+        sp.add_argument("--allow-secrets", action="store_true", help=tr("Dateien wie .env oder *.key trotzdem hochladen", "upload files such as .env or *.key anyway"))
         if name == "create":
-            sp.add_argument("--name", required=True, help="Projektname")
+            sp.add_argument("--name", required=True, help=tr("Projektname", "project name"))
             sp.add_argument("--type", default="web", choices=["web", "scripts", "chocolatey", "docker", "dotnet", "iis", "config"])
         if name == "push":
-            sp.add_argument("--version", default="", help="Version-Tag (z. B. v1.0.0)")
-            sp.add_argument("--summary", default="", help="Kurze Zusammenfassung")
-            sp.add_argument("--note", default="", help="Change-Notiz (Markdown)")
-            sp.add_argument("--note-file", default="", help="Pfad zur Markdown-Change-Notiz")
+            sp.add_argument("--version", default="", help=tr("Version-Tag (z. B. v1.0.0)", "version tag (e.g. v1.0.0)"))
+            sp.add_argument("--summary", default="", help=tr("Kurze Zusammenfassung", "short summary"))
+            sp.add_argument("--note", default="", help=tr("Change-Notiz (Markdown)", "change note (Markdown)"))
+            sp.add_argument("--note-file", default="", help=tr("Pfad zur Markdown-Change-Notiz", "path to the Markdown change note"))
 
     args = p.parse_args()
     if args.cmd == "create":

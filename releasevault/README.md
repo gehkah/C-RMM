@@ -2,7 +2,7 @@
 
 Optional module of C'RMM: versions own projects, shows diffs and change notes, and rolls a release out to target systems on commit, with health check and automatic rollback. Served at `https://<RMM_DOMAIN>/rv/`.
 
-Switch on: `sudo ./rmmctl releasevault`. Manual (German): [HANDBUCH.md](HANDBUCH.md).
+Switch on: `sudo ./rmmctl releasevault`. Manual: [HANDBOOK.md](HANDBOOK.md), German: [HANDBUCH.md](HANDBUCH.md).
 
 | Folder | Content |
 | --- | --- |

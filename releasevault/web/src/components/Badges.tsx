@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { X, Terminal, CheckCircle2, RotateCcw, AlertTriangle, Loader2 } from 'lucide-react'
 import { withBase, apiFetch, Deployment, Role, ROLE_LABELS } from '../api'
+import { tr, tMsg } from '../i18n'
 
 export function RoleBadge({ role }: { role?: Role | string }) {
   const r = (role || 'none') as Role
@@ -20,14 +21,14 @@ export function RoleBadge({ role }: { role?: Role | string }) {
 
 export function StatusBadge({ status }: { status: string }) {
   const map: Record<string, { label: string; cls: string }> = {
-    draft: { label: 'Entwurf', cls: 'bg-orange-500/15 text-orange-300 border-orange-500/40' },
-    published: { label: 'Veröffentlicht', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40' },
-    active: { label: 'Aktiv', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' },
-    running: { label: 'Läuft...', cls: 'bg-brand-500/20 text-brand-300 border-brand-500/40 animate-pulse' },
-    pending: { label: 'Wartend', cls: 'bg-slate-700 text-slate-300 border-slate-600' },
-    rolled_back: { label: 'Auto-Rollback', cls: 'bg-orange-500/20 text-orange-200 border-orange-500/50' },
-    failed: { label: 'Fehlgeschlagen', cls: 'bg-red-500/20 text-red-300 border-red-500/40' },
-    archived: { label: 'Archiviert', cls: 'bg-slate-800 text-slate-400 border-slate-700' },
+    draft: { label: tr('Entwurf'), cls: 'bg-orange-500/15 text-orange-300 border-orange-500/40' },
+    published: { label: tr('Veröffentlicht'), cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40' },
+    active: { label: tr('Aktiv'), cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' },
+    running: { label: tr('Läuft...'), cls: 'bg-brand-500/20 text-brand-300 border-brand-500/40 animate-pulse' },
+    pending: { label: tr('Wartend'), cls: 'bg-slate-700 text-slate-300 border-slate-600' },
+    rolled_back: { label: tr('Auto-Rollback'), cls: 'bg-orange-500/20 text-orange-200 border-orange-500/50' },
+    failed: { label: tr('Fehlgeschlagen'), cls: 'bg-red-500/20 text-red-300 border-red-500/40' },
+    archived: { label: tr('Archiviert'), cls: 'bg-slate-800 text-slate-400 border-slate-700' },
   }
   const item = map[status] || { label: status, cls: 'bg-slate-800 text-slate-300 border-slate-700' }
   return (
@@ -99,10 +100,10 @@ export function LiveLogModal({
             <Terminal className="h-5 w-5 text-brand-400" />
             <div>
               <h3 className="font-semibold text-white">
-                Live-Protokoll: {dep ? `${dep.action === 'restore' ? 'Restore' : 'Commit'} ${dep.version_tag} → ${dep.target_name}` : 'Lade...'}
+                {tr('Live-Protokoll:')} {dep ? `${dep.action === 'restore' ? 'Restore' : 'Commit'} ${dep.version_tag} → ${dep.target_name}` : tr('Lade...')}
               </h3>
               <p className="text-xs text-slate-400">
-                Deployment-ID: {deploymentId.slice(0, 8)} {dep?.duration_ms ? `• ${(dep.duration_ms / 1000).toFixed(1)}s` : ''}
+                {tr('Deployment-ID:')} {deploymentId.slice(0, 8)} {dep?.duration_ms ? `• ${(dep.duration_ms / 1000).toFixed(1)}s` : ''}
               </p>
             </div>
           </div>
@@ -117,7 +118,7 @@ export function LiveLogModal({
         <div className="flex-1 overflow-y-auto bg-slate-950 p-4 font-mono text-xs leading-relaxed">
           {lines.length === 0 && !done && (
             <div className="flex items-center gap-2 text-slate-400">
-              <Loader2 className="h-4 w-4 animate-spin" /> Verbinde mit Zielsystem...
+              <Loader2 className="h-4 w-4 animate-spin" /> {tr('Verbinde mit Zielsystem...')}
             </div>
           )}
           {lines.map((line, i) => {
@@ -130,7 +131,7 @@ export function LiveLogModal({
                   : 'text-slate-300'
             return (
               <div key={i} className={`whitespace-pre-wrap break-all py-0.5 ${cls}`}>
-                {line}
+                {tMsg(line)}
               </div>
             )
           })}
@@ -143,24 +144,24 @@ export function LiveLogModal({
               {dep.status === 'active' && (
                 <>
                   <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                  <span className="text-emerald-300">Erfolgreich aktiviert & verifiziert.</span>
+                  <span className="text-emerald-300">{tr('Erfolgreich aktiviert & verifiziert.')}</span>
                 </>
               )}
               {dep.status === 'rolled_back' && (
                 <>
                   <RotateCcw className="h-4 w-4 text-orange-400" />
-                  <span className="text-orange-200">Fehler erkannt – automatischer Rollback erfolgreich durchgeführt.</span>
+                  <span className="text-orange-200">{tr('Fehler erkannt – automatischer Rollback erfolgreich durchgeführt.')}</span>
                 </>
               )}
               {dep.status === 'failed' && (
                 <>
                   <AlertTriangle className="h-4 w-4 text-red-400" />
-                  <span className="text-red-300">{dep.error_message || 'Vorgang fehlgeschlagen.'}</span>
+                  <span className="text-red-300">{tMsg(dep.error_message) || tr('Vorgang fehlgeschlagen.')}</span>
                 </>
               )}
             </div>
             <button onClick={onClose} className="btn-secondary">
-              Schließen
+              {tr('Schließen')}
             </button>
           </div>
         )}

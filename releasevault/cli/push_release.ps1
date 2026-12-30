@@ -1,17 +1,17 @@
 #!/usr/bin/env pwsh
 <#
 .SYNOPSIS
-  C'RMM Vault: Projekte hochladen und holen (PowerShell 7 unter Windows, ohne weitere Abhängigkeiten).
+  C'RMM Vault: upload and fetch projects (PowerShell 7 on Windows, no other dependencies).
 
 .EXAMPLE
   pwsh cli/push_release.ps1 scan -Dir .
-  pwsh cli/push_release.ps1 save-token -Server https://rmm.example.com/rv      # fragt nach dem Token
+  pwsh cli/push_release.ps1 save-token -Server https://rmm.example.com/rv      # asks for the token
   pwsh cli/push_release.ps1 projects -Server https://rmm.example.com/rv
   pwsh cli/push_release.ps1 versions -Dir .
-  pwsh cli/push_release.ps1 pull -Dir C:\Projekte\Shop -Server https://rmm.example.com/rv -Project shop -Version v1.2.0
-  pwsh cli/push_release.ps1 create -Dir . -Server https://rmm.example.com/rv -Name "Mein Projekt" -Type web
+  pwsh cli/push_release.ps1 pull -Dir C:\Projects\Shop -Server https://rmm.example.com/rv -Project shop -Version v1.2.0
+  pwsh cli/push_release.ps1 create -Dir . -Server https://rmm.example.com/rv -Name "My project" -Type web
   pwsh cli/push_release.ps1 diff -Dir .
-  pwsh cli/push_release.ps1 push -Dir . -Version "v1.0.0" -Summary "Initialer Stand" -Note "## Änderungen`n- Erstimport"
+  pwsh cli/push_release.ps1 push -Dir . -Version "v1.0.0" -Summary "First version" -Note "## Changes`n- First import"
 #>
 param(
     [Parameter(Position = 0)]
@@ -22,7 +22,7 @@ param(
     [string]$Server = '',
     [string]$Project = '',
     [string]$Token = '',
-    # push: Name der neuen Version. pull: Version, 'latest' (neueste, Standard) oder 'live' (auf dem Zielsystem aktiv)
+    # push: name of the new version. pull: version, 'latest' (default) or 'live' (active on the target system)
     [string]$Version = '',
     [string]$Summary = '',
     [string]$Note = '',
@@ -31,14 +31,18 @@ param(
     [ValidateSet('web', 'scripts', 'chocolatey', 'docker', 'dotnet', 'iis', 'config')]
     [string]$Type = 'web',
     [switch]$AllowSecrets,
-    # pull: auch in einen Ordner mit fremden Dateien, lokale Änderungen verwerfen (mit Sicherung). push: trotz neuerer Version auf dem Server. create: Ordner neu zuordnen
+    # pull: also into a folder with other files, discard local changes (with backup). push: despite a newer version on the server. create: assign the folder to the new project
     [switch]$Force
 )
 
 $ErrorActionPreference = 'Stop'
 
+# Messages follow the display language of Windows: German or English
+$German = (Get-UICulture).TwoLetterISOLanguageName -eq 'de'
+function T([string]$De, [string]$En) { if ($German) { $De } else { $En } }
+
 if ($PSVersionTable.PSVersion.Major -lt 7) {
-    throw "Bitte mit PowerShell 7+ (pwsh) ausführen (gefunden: $($PSVersionTable.PSVersion))."
+    throw (T "Bitte mit PowerShell 7+ (pwsh) ausführen (gefunden: $($PSVersionTable.PSVersion))." "Please run with PowerShell 7+ (pwsh), found: $($PSVersionTable.PSVersion).")
 }
 
 $EmbeddedManifestName = '.releasevault-manifest.json'
@@ -79,9 +83,9 @@ function Unprotect-VaultToken([string]$Stored) {
 
 # One token per server: the token of one vault must never be sent to another one
 function Get-TokenStoreFile([string]$ServerUrl) {
-    if ([string]::IsNullOrWhiteSpace($ServerUrl)) { throw "Server-URL fehlt (-Server oder .releasevault.json)." }
+    if ([string]::IsNullOrWhiteSpace($ServerUrl)) { throw (T "Server-URL fehlt (-Server oder .releasevault.json)." "Server URL missing (-Server or .releasevault.json).") }
     $u = [Uri]$ServerUrl.Trim().TrimEnd('/')
-    if ($u.Scheme -ne 'https' -and -not $u.IsLoopback) { throw "Nur https:// ist erlaubt, sonst wäre das Token im Netz lesbar: $ServerUrl" }
+    if ($u.Scheme -ne 'https' -and -not $u.IsLoopback) { throw (T "Nur https:// ist erlaubt, sonst wäre das Token im Netz lesbar: $ServerUrl" "Only https:// is allowed, otherwise the token would be readable in the network: $ServerUrl") }
     $id = ($u.Authority + $u.AbsolutePath).TrimEnd('/').ToLowerInvariant() -replace '[^a-z0-9.-]', '_'
     return Join-Path $env:APPDATA "ReleaseVault\tokens\$id.txt"
 }
@@ -96,11 +100,11 @@ function Resolve-VaultToken([string]$ExplicitToken, [string]$ServerUrl) {
 
 if ($Action -eq 'save-token') {
     $tokenFile = Get-TokenStoreFile $Server
-    if ([string]::IsNullOrWhiteSpace($Token)) { $Token = Read-Host -MaskInput "API-Token für $Server" }
-    if ([string]::IsNullOrWhiteSpace($Token)) { throw "Kein Token eingegeben." }
+    if ([string]::IsNullOrWhiteSpace($Token)) { $Token = Read-Host -MaskInput (T "API-Token für $Server" "API token for $Server") }
+    if ([string]::IsNullOrWhiteSpace($Token)) { throw (T "Kein Token eingegeben." "No token entered.") }
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $tokenFile) | Out-Null
     [System.IO.File]::WriteAllText($tokenFile, (Protect-VaultToken $Token))
-    Write-Host "API-Token für $Server DPAPI-verschlüsselt gespeichert." -ForegroundColor Green
+    Write-Host (T "API-Token für $Server DPAPI-verschlüsselt gespeichert." "API token for $Server stored encrypted with DPAPI.") -ForegroundColor Green
     exit 0
 }
 
@@ -192,7 +196,7 @@ function Build-LocalManifest([string]$RootDir, [string[]]$ExtraIgnore) {
                 Walk-Dir $entry.FullName
             } else {
                 if (-not $AllowSecrets -and (Test-MatchAny $rel $SecretGuardPatterns)) {
-                    throw "SICHERHEITS-STOPP: Sensible Datei '$rel' ist NICHT in .releasevaultignore ausgeschlossen! Abbruch zum Schutz deiner Keys/Datenbanken."
+                    throw (T "SICHERHEITS-STOPP: Sensible Datei '$rel' ist NICHT in .releasevaultignore ausgeschlossen! Abbruch zum Schutz deiner Keys/Datenbanken." "SECURITY STOP: sensitive file '$rel' is NOT excluded in .releasevaultignore! Aborted to protect your keys/databases.")
                 }
                 $hash = Get-FileSha256Hex $entry.FullName
                 [long]$sz = $entry.Length
@@ -342,11 +346,11 @@ if (Test-Path -LiteralPath $cfgFile) {
 if (-not $Server) { $Server = $env:RV_SERVER_URL }
 
 if ($Action -ne 'scan') {
-    if ([string]::IsNullOrWhiteSpace($Server)) { throw "Server-URL fehlt (-Server oder .releasevault.json)." }
-    if ([string]::IsNullOrWhiteSpace($Project) -and $Action -notin 'projects', 'create') { throw "Projekt fehlt (-Project oder .releasevault.json)." }
+    if ([string]::IsNullOrWhiteSpace($Server)) { throw (T "Server-URL fehlt (-Server oder .releasevault.json)." "Server URL missing (-Server or .releasevault.json).") }
+    if ([string]::IsNullOrWhiteSpace($Project) -and $Action -notin 'projects', 'create') { throw (T "Projekt fehlt (-Project oder .releasevault.json)." "Project missing (-Project or .releasevault.json).") }
     $Server = $Server.Trim().TrimEnd('/')
     $Token = Resolve-VaultToken $Token $Server
-    if ([string]::IsNullOrWhiteSpace($Token)) { throw "API-Token fehlt! Einmalig speichern mit: pwsh push_release.ps1 save-token -Server $Server" }
+    if ([string]::IsNullOrWhiteSpace($Token)) { throw (T "API-Token fehlt! Einmalig speichern mit: pwsh push_release.ps1 save-token -Server $Server" "API token missing! Store it once with: pwsh push_release.ps1 save-token -Server $Server") }
     $headers = @{ Authorization = "Bearer $Token" }
 }
 
@@ -372,16 +376,16 @@ if ($Action -eq 'versions') {
 
 if ($Action -eq 'pull') {
     if ($linked -and (($linked.project -and $linked.project -ne $Project) -or ($linked.server_url -and $linked.server_url.TrimEnd('/') -ne $Server))) {
-        throw "Der Ordner gehört zu $($linked.server_url)/projects/$($linked.project). Bitte einen anderen Ordner wählen."
+        throw (T "Der Ordner gehört zu $($linked.server_url)/projects/$($linked.project). Bitte einen anderen Ordner wählen." "The folder belongs to $($linked.server_url)/projects/$($linked.project). Please choose another folder.")
     }
     if (-not $linked -and -not $Force -and (Get-ChildItem -LiteralPath $absDir -Force | Select-Object -First 1)) {
-        throw "Der Ordner ist nicht leer und gehört zu keinem Projekt: $absDir. Bitte einen leeren Ordner wählen (oder -Force)."
+        throw (T "Der Ordner ist nicht leer und gehört zu keinem Projekt: $absDir. Bitte einen leeren Ordner wählen (oder -Force)." "The folder is not empty and belongs to no project: $absDir. Please choose an empty folder (or -Force).")
     }
     $uri = "$Server/api/v1/projects/$Project/workspace.zip"
     if ($Version -ne 'live') {
         $wanted = if (-not $Version -or $Version -eq 'latest') { $releases | Where-Object status -ne 'archived' | Select-Object -First 1 }
                   else { $releases | Where-Object version_tag -eq $Version | Select-Object -First 1 }
-        if (-not $wanted) { throw "Version nicht gefunden: $($Version ? $Version : 'das Projekt hat noch keine'). Vorhanden: $($releases.version_tag -join ', ')" }
+        if (-not $wanted) { throw (T "Version nicht gefunden: $($Version ? $Version : 'das Projekt hat noch keine'). Vorhanden: $($releases.version_tag -join ', ')" "Version not found: $($Version ? $Version : 'the project has none yet'). Available: $($releases.version_tag -join ', ')") }
         $uri += "?release_id=$($wanted.id)"
     }
 
@@ -403,7 +407,7 @@ if ($Action -eq 'pull') {
                 $dst = [System.IO.Path]::GetFullPath((Join-Path $absDir ($rel -replace '/', '\')))
                 # Never outside of the folder, and never into the local git repository
                 if (-not $dst.StartsWith("$absDir\", [StringComparison]::OrdinalIgnoreCase) -or $rel -match '^\.git(/|$)') {
-                    Write-Host "  übersprungen: $rel" -ForegroundColor Yellow
+                    Write-Host (T "  übersprungen: $rel" "  skipped: $rel") -ForegroundColor Yellow
                     continue
                 }
                 # Added by the server for people who download the zip
@@ -444,11 +448,11 @@ if ($Action -eq 'pull') {
         }
         Write-VaultState $pulled $files
 
-        Write-Host "'$Project' $pulled geholt nach ${absDir}: $updated geschrieben, $removed entfernt." -ForegroundColor Green
-        if ($backedUp) { Write-Host "  $backedUp lokal geänderte Datei(en) gesichert unter: $backupRoot" -ForegroundColor Yellow }
-        foreach ($rel in $kept) { Write-Host "  lokale Änderung behalten: $rel" -ForegroundColor Yellow }
+        Write-Host (T "'$Project' $pulled geholt nach ${absDir}: $updated geschrieben, $removed entfernt." "'$Project' $pulled fetched to ${absDir}: $updated written, $removed removed.") -ForegroundColor Green
+        if ($backedUp) { Write-Host (T "  $backedUp lokal geänderte Datei(en) gesichert unter: $backupRoot" "  $backedUp locally changed file(s) backed up to: $backupRoot") -ForegroundColor Yellow }
+        foreach ($rel in $kept) { Write-Host (T "  lokale Änderung behalten: $rel" "  local change kept: $rel") -ForegroundColor Yellow }
         $newest = $releases | Where-Object status -ne 'archived' | Select-Object -First 1
-        if ($newest -and $newest.version_tag -ne $pulled) { Write-Host "  Hinweis: Die neueste Version ist $($newest.version_tag)." -ForegroundColor Yellow }
+        if ($newest -and $newest.version_tag -ne $pulled) { Write-Host (T "  Hinweis: Die neueste Version ist $($newest.version_tag)." "  Note: the latest version is $($newest.version_tag).") -ForegroundColor Yellow }
         exit 0
     } finally {
         if (Test-Path -LiteralPath $tmpZip) { Remove-Item -LiteralPath $tmpZip -Force }
@@ -456,8 +460,8 @@ if ($Action -eq 'pull') {
 }
 
 if ($Action -eq 'create') {
-    if ([string]::IsNullOrWhiteSpace($Name)) { throw "Bitte -Name angeben." }
-    if ($linked -and -not $Force) { throw "Der Ordner gehört bereits zu $($linked.server_url)/projects/$($linked.project). Mit -Force wird er dem neuen Projekt zugeordnet." }
+    if ([string]::IsNullOrWhiteSpace($Name)) { throw (T "Bitte -Name angeben." "Please specify -Name.") }
+    if ($linked -and -not $Force) { throw (T "Der Ordner gehört bereits zu $($linked.server_url)/projects/$($linked.project). Mit -Force wird er dem neuen Projekt zugeordnet." "The folder already belongs to $($linked.server_url)/projects/$($linked.project). -Force assigns it to the new project.") }
     $body = @{ name = $Name; slug = $Project; description = $Summary; project_type = $Type } | ConvertTo-Json
     $created = Invoke-RestMethod -Method Post -Uri "$Server/api/v1/client/projects" -Headers $headers -ContentType 'application/json; charset=utf-8' -Body $body
     if ($linked) { Backup-LocalFile '.releasevault.json' }
@@ -465,7 +469,7 @@ if ($Action -eq 'create') {
     $newCfg = [ordered]@{ server_url = $Server; project = $created.project.slug }
     if ($extraIgnore) { $newCfg.ignore = $extraIgnore }
     $newCfg | ConvertTo-Json | Set-Content -LiteralPath $cfgFile -Encoding utf8NoBOM
-    Write-Host "Projekt angelegt: $Server/projects/$($created.project.slug)" -ForegroundColor Green
+    Write-Host (T "Projekt angelegt: $Server/projects/$($created.project.slug)" "Project created: $Server/projects/$($created.project.slug)") -ForegroundColor Green
     exit 0
 }
 
@@ -473,14 +477,14 @@ $manifest = Build-LocalManifest -RootDir $absDir -ExtraIgnore $extraIgnore
 
 if ($Action -eq 'scan') {
     $mb = [Math]::Round($manifest.total_bytes / 1MB, 2)
-    Write-Host "Scan erfolgreich für '$($Project ? $Project : $absDir)':" -ForegroundColor Cyan
-    Write-Host "  Dateien  : $($manifest.total_files) ($mb MB)"
+    Write-Host (T "Scan erfolgreich für '$($Project ? $Project : $absDir)':" "Scan successful for '$($Project ? $Project : $absDir)':") -ForegroundColor Cyan
+    Write-Host (T "  Dateien  : $($manifest.total_files) ($mb MB)" "  Files    : $($manifest.total_files) ($mb MB)")
     Write-Host "  RootHash : $($manifest.root_hash)"
     foreach ($f in ($manifest.files | Select-Object -First 25)) {
         Write-Host ("    {0,-52} {1,9:N0} B" -f $f.path, $f.size) -ForegroundColor Gray
     }
     if ($manifest.total_files -gt 25) {
-        Write-Host "    ... (+ $($manifest.total_files - 25) weitere Dateien)" -ForegroundColor DarkGray
+        Write-Host (T "    ... (+ $($manifest.total_files - 25) weitere Dateien)" "    ... (+ $($manifest.total_files - 25) more files)") -ForegroundColor DarkGray
     }
     exit 0
 }
@@ -490,12 +494,12 @@ $state = Read-VaultState
 $outdated = $state -and $resp.version_tag -and $state.version -ne $resp.version_tag
 
 if ($Action -eq 'diff') {
-    if ($outdated) { Write-Host "Achtung: Dieser Ordner beruht auf $($state.version), die neueste Version ist $($resp.version_tag)." -ForegroundColor Yellow }
+    if ($outdated) { Write-Host (T "Achtung: Dieser Ordner beruht auf $($state.version), die neueste Version ist $($resp.version_tag)." "Attention: this folder is based on $($state.version), the latest version is $($resp.version_tag).") -ForegroundColor Yellow }
     $diff = Compare-Manifests -OldM $resp.manifest -NewM $manifest
     if (-not $resp.version_tag) {
-        Write-Host "Erstes Release für '$Project': $($manifest.total_files) Dateien" -ForegroundColor Cyan
+        Write-Host (T "Erstes Release für '$Project': $($manifest.total_files) Dateien" "First release for '$Project': $($manifest.total_files) files") -ForegroundColor Cyan
     } else {
-        Write-Host "Diff gegen '$($resp.version_tag)': +$($diff.added.Count) neu, ~$($diff.modified.Count) geändert, -$($diff.deleted.Count) entfernt ($($diff.unchanged) unverändert)" -ForegroundColor Cyan
+        Write-Host (T "Diff gegen '$($resp.version_tag)': +$($diff.added.Count) neu, ~$($diff.modified.Count) geändert, -$($diff.deleted.Count) entfernt ($($diff.unchanged) unverändert)" "Diff against '$($resp.version_tag)': +$($diff.added.Count) new, ~$($diff.modified.Count) changed, -$($diff.deleted.Count) removed ($($diff.unchanged) unchanged)") -ForegroundColor Cyan
     }
     foreach ($a in $diff.added)    { Write-Host "  + $($a.path)" -ForegroundColor Green }
     foreach ($m in $diff.modified) { Write-Host "  ~ $($m.path)" -ForegroundColor Yellow }
@@ -505,7 +509,7 @@ if ($Action -eq 'diff') {
 
 if ($Action -eq 'push') {
     if ($outdated -and -not $Force) {
-        throw "Dieser Ordner beruht auf $($state.version), auf dem Server ist aber schon $($resp.version_tag). Der Upload würde deren Änderungen zurücknehmen. Zuerst 'pull' (geänderte Dateien werden gesichert) oder bewusst mit -Force."
+        throw (T "Dieser Ordner beruht auf $($state.version), auf dem Server ist aber schon $($resp.version_tag). Der Upload würde deren Änderungen zurücknehmen. Zuerst 'pull' (geänderte Dateien werden gesichert) oder bewusst mit -Force." "This folder is based on $($state.version), but the server already has $($resp.version_tag). The upload would revert its changes. Run 'pull' first (changed files are backed up) or use -Force deliberately.")
     }
     if ($NoteFile -and (Test-Path -LiteralPath $NoteFile)) {
         $Note = Get-Content -LiteralPath $NoteFile -Raw
@@ -515,7 +519,7 @@ if ($Action -eq 'push') {
     }
     $tmpTar = Join-Path ([System.IO.Path]::GetTempPath()) ("rv-$Project-" + [guid]::NewGuid().ToString('N').Substring(0, 8) + '.tar.gz')
     try {
-        Write-Host "Packe & signiere $($manifest.total_files) Dateien für '$Project' ($Version)..." -ForegroundColor Cyan
+        Write-Host (T "Packe & signiere $($manifest.total_files) Dateien für '$Project' ($Version)..." "Packing & signing $($manifest.total_files) files for '$Project' ($Version)...") -ForegroundColor Cyan
         New-ReleaseTarGz -RootDir $absDir -Manifest $manifest -OutTarGz $tmpTar
         $arcSizeKB = [Math]::Round((Get-Item -LiteralPath $tmpTar).Length / 1KB, 1)
 
@@ -539,16 +543,16 @@ if ($Action -eq 'push') {
                 $httpResp = $httpClient.PostAsync("$Server/api/v1/projects/$Project/releases", $form).GetAwaiter().GetResult()
                 $bodyText = $httpResp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
                 if (-not $httpResp.IsSuccessStatusCode) {
-                    throw "Upload fehlgeschlagen (HTTP $([int]$httpResp.StatusCode)): $bodyText"
+                    throw (T "Upload fehlgeschlagen (HTTP $([int]$httpResp.StatusCode)): $bodyText" "Upload failed (HTTP $([int]$httpResp.StatusCode)): $bodyText")
                 }
                 $resObj = $bodyText | ConvertFrom-Json
                 $sent = @{}
                 foreach ($f in $manifest.files) { $sent[$f.path] = $f.sha256 }
                 Write-VaultState $resObj.release.version_tag $sent
-                Write-Host "Erfolgreich als Entwurf eingereicht ($arcSizeKB KB)!" -ForegroundColor Green
-                Write-Host "  Projekt    : $Project"
+                Write-Host (T "Erfolgreich als Entwurf eingereicht ($arcSizeKB KB)!" "Submitted as a draft ($arcSizeKB KB)!") -ForegroundColor Green
+                Write-Host (T "  Projekt    : $Project" "  Project    : $Project")
                 Write-Host "  Version    : $($resObj.release.version_tag)"
-                Write-Host "  Review-URL : $($resObj.review_url)" -ForegroundColor Yellow
+                Write-Host (T "  Review-URL : $($resObj.review_url)" "  Review URL : $($resObj.review_url)") -ForegroundColor Yellow
             } finally {
                 $fileStream.Dispose()
             }

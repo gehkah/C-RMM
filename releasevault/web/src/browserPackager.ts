@@ -1,3 +1,4 @@
+import { tr } from './i18n'
 // Pure browser-native deterministic .tar.gz + SHA-256 manifest builder
 // Allows VibeCoders to select a local project folder directly in Chrome/Edge/Firefox
 // without running any CLI commands!
@@ -175,7 +176,7 @@ export interface PackedFolderResult {
 export async function packBrowserDirectoryToTarGz(fileList: FileList | File[]): Promise<PackedFolderResult> {
   const rawFiles = Array.from(fileList)
   if (rawFiles.length === 0) {
-    throw new Error('Der ausgewählte Ordner enthält keine Dateien.')
+    throw new Error(tr('Der ausgewählte Ordner enthält keine Dateien.'))
   }
 
   const patterns = [...DEFAULT_IGNORES]
@@ -217,7 +218,7 @@ export async function packBrowserDirectoryToTarGz(fileList: FileList | File[]): 
 
     if (matchAny(rel, SECRET_GUARD)) {
       throw new Error(
-        `Sicherheits-Stopp: Sensible Datei "${rel}" im Ordner gefunden! Bitte in .releasevaultignore ausschliessen, bevor hochgeladen wird.`,
+        tr`Sicherheits-Stopp: Sensible Datei "${rel}" im Ordner gefunden! Bitte in .releasevaultignore ausschliessen, bevor hochgeladen wird.`,
       )
     }
 
@@ -236,7 +237,7 @@ export async function packBrowserDirectoryToTarGz(fileList: FileList | File[]): 
   }
 
   if (entries.length === 0) {
-    throw new Error('Nach Anwendung von .releasevaultignore blieben keine Dateien zum Hochladen übrig.')
+    throw new Error(tr('Nach Anwendung von .releasevaultignore blieben keine Dateien zum Hochladen übrig.'))
   }
 
   // Exact ASCII byte-order sort matching Go's `files[i].Path < files[j].Path`
@@ -270,7 +271,7 @@ export async function packBrowserDirectoryToTarGz(fileList: FileList | File[]): 
 
   const tarBlob = new Blob(tarChunks as unknown as BlobPart[], { type: 'application/x-tar' })
   if (typeof CompressionStream === 'undefined') {
-    throw new Error('Dein Browser unterstützt kein CompressionStream("gzip") – bitte aktuellen Chrome/Edge nutzen.')
+    throw new Error(tr('Dein Browser unterstützt kein CompressionStream("gzip") – bitte aktuellen Chrome/Edge nutzen.'))
   }
   const gzStream = tarBlob.stream().pipeThrough(new CompressionStream('gzip'))
   const gzBlob = await new Response(gzStream).blob()

@@ -40,6 +40,7 @@ WORKDIR /app
 COPY --from=build /out/releasevault-server ./
 COPY --from=build /out/downloads ./downloads
 COPY HANDBUCH.md ./downloads/Vault-Handbuch.md
+COPY HANDBOOK.md ./downloads/Vault-Handbook.md
 COPY --from=web /src/web/dist ./web/dist
 ENV RV_LISTEN_ADDR=:8080 RV_DATA_DIR=/data TMPDIR=/data/tmp RV_WEB_DIST_DIR=/app/web/dist RV_DOWNLOADS_DIR=/app/downloads
 USER vault

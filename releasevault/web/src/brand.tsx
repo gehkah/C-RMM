@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
 import { withBase } from './api'
+import { LANG, tr, toggleLang } from './i18n'
 
 // The server writes the name from RMM_BRAND_NAME into index.html
 const configured = document.querySelector<HTMLMetaElement>('meta[name="rv-brand"]')?.content || ''
@@ -64,11 +65,20 @@ export function ThemeButton({ className }: { className?: string }) {
     setTheme(next)
   }
 
-  const label = theme === 'light' ? 'Auf dunkles Theme umschalten' : 'Auf helles Theme umschalten'
+  const label = theme === 'light' ? tr('Auf dunkles Theme umschalten') : tr('Auf helles Theme umschalten')
   const Icon = theme === 'light' ? Moon : Sun
   return (
     <button type="button" onClick={toggle} title={label} aria-label={label} className={className}>
       <Icon className="h-4 w-4" />
+    </button>
+  )
+}
+
+export function LanguageButton({ className }: { className?: string }) {
+  const label = LANG === 'en' ? 'Auf Deutsch umschalten' : 'Switch to English'
+  return (
+    <button type="button" onClick={toggleLang} title={label} aria-label={label} className={className}>
+      {LANG === 'en' ? 'DE' : 'EN'}
     </button>
   )
 }

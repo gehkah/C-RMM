@@ -188,6 +188,7 @@ func (s *Server) serveWorkspaceZip(w http.ResponseWriter, r *http.Request, proj 
 		ProjectSlug: proj.Slug,
 		VersionTag:  rel.VersionTag,
 		PublicURL:   s.effectivePublicURL(r),
+		German:      germanWanted(r),
 	})
 	if err != nil {
 		log.Printf("[workspace-zip] Fehler beim Streamen für %s@%s: %v", proj.Slug, rel.VersionTag, err)

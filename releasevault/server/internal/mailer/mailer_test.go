@@ -3,6 +3,7 @@ package mailer
 import (
 	"bufio"
 	"net"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -145,7 +146,7 @@ func TestBuildDigestSummaryMessage(t *testing.T) {
 	}
 
 	msg := BuildDigestSummaryMessage([]string{"team@example.com"}, act, "https://rv.example.com")
-	if !strings.Contains(msg.Subject, "1 Projekt") || !strings.Contains(msg.Subject, "1 Rollout") {
+	if !strings.Contains(msg.Subject, "1 project") || !strings.Contains(msg.Subject, "1 Rollout") {
 		t.Fatalf("unexpected digest subject: %s", msg.Subject)
 	}
 	for _, needle := range []string{
@@ -159,6 +160,44 @@ func TestBuildDigestSummaryMessage(t *testing.T) {
 	} {
 		if !strings.Contains(msg.TextBody, needle) {
 			t.Fatalf("expected %q in digest TextBody, got:\n%s", needle, msg.TextBody)
+		}
+	}
+}
+
+func TestMailsAreEnglishUnlessGermanIsConfigured(t *testing.T) {
+	proj := &db.Project{ID: "p1", Slug: "shop", Name: "Shop"}
+	u := &db.User{Username: "anna", DisplayName: "Anna", Email: "anna@example.com", Role: db.RoleEditor}
+	build := func() []Message {
+		return []Message{
+			BuildTestMessage("a@example.com", "https://rv.example.com", "admin"),
+			BuildWelcomeUserMessage(u, "secret", "https://rv.example.com", "admin", false),
+			BuildWelcomeUserMessage(u, "secret", "https://rv.example.com", "admin", true),
+			BuildProjectAccessMessage(u, []GrantedProjectItem{{Name: "Shop", Slug: "shop", Role: db.RoleReleaser}, {Name: "B", Slug: "b", Role: db.RoleViewer}}, "https://rv.example.com", "admin"),
+			BuildReleaseCreatedMessage([]string{"a@example.com"}, proj, &db.Release{ID: "r1", VersionTag: "v1", ChangeSummary: "x", ChangeNote: "y", AuthorName: "A", SourceType: "cli"}, 1, 2, 3, "https://rv.example.com"),
+			BuildDeploymentResultMessage([]string{"a@example.com"}, proj, &db.Deployment{Action: "restore", Status: "failed", TargetName: "prod", VersionTag: "v1", ErrorMessage: "e", TriggeredByName: "A"}, "https://rv.example.com"),
+			BuildDeploymentResultMessage([]string{"a@example.com"}, proj, &db.Deployment{Action: "deploy", Status: "active", TargetName: "prod", VersionTag: "v1", TriggeredByName: "A"}, "https://rv.example.com"),
+			BuildDigestSummaryMessage([]string{"a@example.com"}, &db.DigestActivity{Since: time.Now().Add(-time.Hour), Until: time.Now(), Projects: []db.DigestProjectActivity{{
+				Project:      *proj,
+				Deployments:  []db.Deployment{{TargetName: "prod", VersionTag: "v1", Status: "failed", TriggeredByName: "A"}},
+				ChocoPushes:  []db.Release{{ChocoPackageID: "shop", ChocoPackageVersion: "1.0", AuthorName: "A"}},
+				PendingDraft: &db.Release{ID: "r2", VersionTag: "v2", ChangeSummary: "x", AuthorName: "A"},
+				AddedFiles:   strings.Split("a b c d e f g h i j k l m n", " "),
+			}}}, "https://rv.example.com"),
+		}
+	}
+	german := regexp.MustCompile(`(?i)[äöüß„]|\b(und|der|die|das|dein|deine|von|für|ist|wurde|hallo|projekt|projekte|datei|dateien|neu|entwurf|öffnen|grund|zeitpunkt|benutzername|fehler)\b`)
+	for _, m := range build() {
+		if hit := german.FindString(m.Subject + "\n" + m.TextBody + "\n" + m.HTMLBody); hit != "" {
+			t.Errorf("German text %q in English mail %q:\n%s", hit, m.Subject, m.TextBody)
+		}
+		if strings.Contains(m.Subject+m.TextBody+m.HTMLBody, "%!") {
+			t.Errorf("broken placeholder in %q:\n%s", m.Subject, m.TextBody)
+		}
+	}
+	t.Setenv("RV_MAIL_LANG", "de")
+	for _, m := range build() {
+		if !german.MatchString(m.TextBody) || strings.Contains(m.TextBody+m.HTMLBody, "%!") {
+			t.Errorf("mail %q is not German:\n%s", m.Subject, m.TextBody)
 		}
 	}
 }

@@ -7,6 +7,10 @@ USERS=data/authelia/users.yml
 TOOL_IMAGE=crmm/server:local   # built here, so backup and restore need no download
 die() { echo "ERROR: $*" >&2; exit 1; }
 volumes() { docker volume ls -q --filter label=com.docker.compose.project=crmm; }
+# Local API call inside the rmm container. Loopback only counts as admin with the local token.
+rmm_local_get() { # $1 = query string
+    docker compose exec -T rmm sh -c "curl -fsS -H \"X-Rmm-Local-Token: \$(cat /data/webroot/App_Data/rmm_local.token)\" 'http://127.0.0.1:8080/register.aspx?$1'"
+}
 new_password() { # prints password and hash on two lines
     docker run --rm "$AUTHELIA_IMAGE" authelia crypto hash generate argon2 --random --random.length 20 --random.charset alphanumeric --no-confirm \
         | tr -d '\r' | sed -n 's/^Random Password: //p; s/^Digest: //p'
@@ -40,7 +44,7 @@ user)
 otp) [ -f data/authelia/notification.txt ] && cat data/authelia/notification.txt || echo "No code has been requested yet.";;
 enroll)
     . <(grep -E '^RMM_DOMAIN=' .env)
-    token=$(docker compose exec -T rmm curl -fsS 'http://127.0.0.1:8080/register.aspx?security_status=1' | sed -n 's/.*"bootstrapToken":"\([0-9a-f]*\)".*/\1/p')
+    token=$(rmm_local_get 'security_status=1' | sed -n 's/.*"bootstrapToken":"\([0-9a-f]*\)".*/\1/p')
     [ -n "$token" ] || die "server is not ready"
     cat <<TXT
 Windows (elevated PowerShell):
@@ -150,7 +154,7 @@ packages) # state of the daily package cycle
     echo "Log: ./rmmctl logs worker";;
 ad-rollout)
     . <(grep -E '^RMM_DOMAIN=' .env)
-    token=$(docker compose exec -T rmm curl -fsS 'http://127.0.0.1:8080/register.aspx?security_status=1' | sed -n 's/.*"bootstrapToken":"\([0-9a-f]*\)".*/\1/p')
+    token=$(rmm_local_get 'security_status=1' | sed -n 's/.*"bootstrapToken":"\([0-9a-f]*\)".*/\1/p')
     [ -n "$token" ] || die "server is not ready"
     cat <<TXT
 On a domain controller or a management server with the ActiveDirectory module, as domain administrator (PowerShell 5.1):

@@ -1337,9 +1337,7 @@ public sealed class RegisterPage : PageBase {
             return "api.automation";
         }
 
-        string xff = (req.ServerVariables["HTTP_X_FORWARDED_FOR"] ?? "").Trim();
-        string rem = (req.ServerVariables["REMOTE_ADDR"] ?? "").Trim();
-        if (string.IsNullOrEmpty(xff) && (rem == "127.0.0.1" || rem == "::1")) {
+        if (LoopbackAuth.IsAuthorized(req)) {
             return "localhost.admin";
         }
 

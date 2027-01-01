@@ -40,6 +40,7 @@ public static class Program {
     public static void Main(string[] args) {
         if (args.Length == 1 && args[0] == "rustdesk-gateway") { RustDeskGateway.Run(); return; }
         AppConfig.Load();
+        LoopbackAuth.GetOrCreateLocalToken();
         DeployTemplates();
         Database.EnsureCreated();
         ThreadPool.SetMinThreads(64, 64); // request handlers are synchronous (SQLite, agent polling)
@@ -85,12 +86,16 @@ public static class Program {
         try {
             string json = new JavaScriptSerializer().Serialize(new Dictionary<string, object> { { "enabled", "true" }, { "serverUrl", url }, { "apiToken", token } });
             using (var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) })
-            using (var resp = await http.PostAsync("http://127.0.0.1:8080/register.aspx?cve_config_save=1", new StringContent(json, Encoding.UTF8, "application/json"))) {
-                string body = await resp.Content.ReadAsStringAsync();
-                if (resp.IsSuccessStatusCode && body.Contains("\"status\":\"ok\"")) {
-                    File.WriteAllText(marker, state);
-                    log.LogInformation("CVE scanner connected: {Url}", url);
-                } else log.LogWarning("CVE scanner could not be connected automatically (HTTP {Code})", (int)resp.StatusCode);
+            using (var request = new HttpRequestMessage(HttpMethod.Post, "http://127.0.0.1:8080/register.aspx?cve_config_save=1")) {
+                request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+                request.Headers.Add(LoopbackAuth.HeaderName, LoopbackAuth.GetOrCreateLocalToken());
+                using (var resp = await http.SendAsync(request)) {
+                    string body = await resp.Content.ReadAsStringAsync();
+                    if (resp.IsSuccessStatusCode && body.Contains("\"status\":\"ok\"")) {
+                        File.WriteAllText(marker, state);
+                        log.LogInformation("CVE scanner connected: {Url}", url);
+                    } else log.LogWarning("CVE scanner could not be connected automatically (HTTP {Code})", (int)resp.StatusCode);
+                }
             }
         } catch (Exception ex) { log.LogWarning(ex, "CVE scanner could not be connected automatically"); }
     }

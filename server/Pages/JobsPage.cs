@@ -441,11 +441,8 @@ public sealed class JobsPage : PageBase {
     }
 
     private static bool IsLoopbackDirectRequest(HttpRequest req) {
-        if (req == null) return false;
-        string xff = (req.ServerVariables["HTTP_X_FORWARDED_FOR"] ?? "").Trim();
-        if (!string.IsNullOrEmpty(xff)) return false;
-        string rem = (req.ServerVariables["REMOTE_ADDR"] ?? "").Trim();
-        return rem == "127.0.0.1" || rem == "::1";
+        // Loopback alone is not a credential: any local process can call 127.0.0.1. Requires the local token.
+        return LoopbackAuth.IsAuthorized(req);
     }
 
     private static bool IsAllowedStateMutationRequest(HttpRequest req) {

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Security: a request from 127.0.0.1 or ::1 without `X-Forwarded-For` only counts as an administrator when it carries the local token from `App_Data/rmm_local.token` (`X-Rmm-Local-Token`). Before, any local process in the container acted as `localhost.admin`. `rmmctl enroll` and `rmmctl ad-rollout` send the token; local scripts that call `register.aspx` directly need the same header
+
 ## 0.1.2 (2026-12-30)
 
 - Update hold for devices and locations with reason and optional end date: package jobs, system, Docker and guest updates, mandatory packages, the kiosk and the weekly upgrade are blocked, waiting jobs are held back. Kiosk and weekly upgrade need Windows agent 3.3

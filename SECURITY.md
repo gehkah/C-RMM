@@ -14,7 +14,7 @@ Please report vulnerabilities privately through GitHub security advisories ("Rep
 - The built-in proxy removes secret headers and long query values from its access log. NPMplus logs complete addresses, readable by root only.
 - The Cloudflare token is stored by NPMplus in `data/npmplus` and therefore in backups. Limit it to the DNS of one zone.
 - The client address is taken from headers only if the request comes from the bundled proxy.
-- Requests from the loopback address inside the `rmm` container count as administrator (used by `rmmctl`). Never run a proxy in that container's network namespace.
+- Requests from the loopback address inside the `rmm` container count as administrator only with the local token from `App_Data/rmm_local.token` (used by `rmmctl`). Never run a proxy in that container's network namespace.
 - Remote control: the dashboard passes ID and password in an encrypted ticket that is valid once, for 180 seconds and only for the same login. Every person gets an own Unix user and X server; passwords do not appear in URLs, logs or process arguments. All sessions share one container.
 - The package feed is readable without login; publishing is only possible from the internal Docker network. Own packages uploaded in the dashboard (login with second factor) are published by the worker; clients install them with system rights.
 

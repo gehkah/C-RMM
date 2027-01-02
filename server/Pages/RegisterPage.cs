@@ -1106,18 +1106,6 @@ public sealed class RegisterPage : PageBase {
         return false;
     }
 
-    private static bool IsAutoRustDeskEmailEnabled(SQLiteConnection conn) {
-        try {
-            if (conn != null && SqliteTableExists(conn, "RmmSettings")) {
-                using (var cmd = new SQLiteCommand("SELECT SettingValue FROM RmmSettings WHERE SettingKey = 'rustdesk_auto_mail_enabled' LIMIT 1", conn)) {
-                    string val = (cmd.ExecuteScalar() as string ?? "").Trim();
-                    return (val == "1" || string.Equals(val, "true", StringComparison.OrdinalIgnoreCase));
-                }
-            }
-        } catch {}
-        return false;
-    }
-
     private static bool IsCallerIpAuthorizedForDesktopSupport(SQLiteConnection conn, string targetHost, string callerIp) {
         string ip = (callerIp ?? "").Trim();
         if (string.IsNullOrEmpty(ip) || string.IsNullOrEmpty(targetHost)) return false;
@@ -3671,6 +3659,12 @@ CREATE TABLE IF NOT EXISTS RepoPackageQueue (
         return true;
     }
 
+    // With AllowAutoRedirect = false a redirect is an ordinary response and would otherwise pass as an empty success.
+    private static void RejectCveRedirect(HttpWebResponse resp) {
+        int code = (int)resp.StatusCode;
+        if (code >= 300 && code < 400) throw new InvalidOperationException("CVE-Server antwortet mit einer Weiterleitung (HTTP " + code + "). Bitte die endgültige Adresse eintragen.");
+    }
+
     private static int SafeDbInt(object val) {
         if (val == null || val == DBNull.Value) return 0;
         try { return Convert.ToInt32(val, CultureInfo.InvariantCulture); } catch { return 0; }
@@ -3792,6 +3786,7 @@ ON CONFLICT(Host) DO UPDATE SET ScanStatus = 'error', LastError = @err, ScannedA
             req.ContentType = "application/json; charset=utf-8";
             req.Accept = "application/json";
             req.Headers.Add("X-RMM-Token", cveCfg.ApiToken);
+            req.AllowAutoRedirect = false; // a redirect could point to internal addresses
             req.Timeout = 195000;
             req.ReadWriteTimeout = 195000;
 
@@ -3804,6 +3799,7 @@ ON CONFLICT(Host) DO UPDATE SET ScanStatus = 'error', LastError = @err, ScannedA
             string rawResp = "";
             using (var resp = (HttpWebResponse)req.GetResponse())
             using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8)) {
+                RejectCveRedirect(resp);
                 rawResp = sr.ReadToEnd();
             }
             if (gateAcquired) { _cveIngestGate.Release(); gateAcquired = false; }
@@ -6504,9 +6500,11 @@ ON CONFLICT(PackageId) DO UPDATE SET
                             tReq.Method = "GET";
                             tReq.Accept = "application/json";
                             tReq.Headers.Add("X-RMM-Token", cfg.ApiToken);
+                            tReq.AllowAutoRedirect = false;
                             tReq.Timeout = 20000;
                             using (var tResp = (HttpWebResponse)tReq.GetResponse())
                             using (var tSr = new StreamReader(tResp.GetResponseStream(), Encoding.UTF8)) {
+                                RejectCveRedirect(tResp);
                                 string rawSt = tSr.ReadToEnd();
                                 var stObj = js.Deserialize<Dictionary<string, object>>(rawSt) ?? new Dictionary<string, object>();
                                 string ver = GetDictString(stObj, "version");
@@ -8947,7 +8945,7 @@ ON CONFLICT(AlertKey) DO UPDATE SET
                                 tran.Commit();
                                 string autoSentTo = "";
                                 string autoErr = "";
-                                if (fastRdChanged && isApprovedClient && IsAutoRustDeskEmailEnabled(conn)) {
+                                if (fastRdChanged && isApprovedClient) { // on/off: smtp_enabled, checked in SendRustDeskPasswordNotification
                                     try {
                                         SendRustDeskPasswordNotification(
                                             conn,
@@ -9261,7 +9259,7 @@ ON CONFLICT(AlertKey) DO UPDATE SET
                     MaybeEnqueueScheduledCveScan(conn, hostName, clientIp);
                     MaybeEnqueueLocationPackagePolicies(conn, hostName, clientIp, effectiveSysJsonForPolicy, incomingPackages);
 
-                    if (fullRdChanged && IsAutoRustDeskEmailEnabled(conn)) {
+                    if (fullRdChanged) { // on/off: smtp_enabled, checked in SendRustDeskPasswordNotification
                         try {
                             string autoSentToFull;
                             string autoErrFull;

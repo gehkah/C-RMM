@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Security: a request from 127.0.0.1 or ::1 without `X-Forwarded-For` only counts as an administrator when it carries the local token from `App_Data/rmm_local.token` (`X-Rmm-Local-Token`). Before, any local process in the container acted as `localhost.admin`. `rmmctl enroll` and `rmmctl ad-rollout` send the token; local scripts that call `register.aspx` directly need the same header
+- Fixed: new RustDesk credentials are now mailed automatically after every password change if an address is stored for the device or its location. Before, a hidden setting that nothing ever set blocked this. The switch is "Automatic e-mails on RustDesk password rotation active" in the SMTP settings
+- Security: requests to the CVE scanner no longer follow redirects, so the scanner cannot steer them to internal addresses. If the stored address redirects (for example from http to https), enter the final address
 
 ## 0.1.2 (2026-12-30)
 

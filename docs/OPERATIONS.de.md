@@ -194,7 +194,7 @@ Einstellungen stehen in `.env`. Nach einer Änderung `docker compose up -d` ausf
 | `ZABBIX_TOKEN` | Token für Zabbix-Alarme |
 | `RMM_SOURCE_URL` | Link zum Quellcode im Dashboard. Pflicht, wenn andere eine veränderte Version benutzen (AGPL) |
 
-SMTP für Benachrichtigungen wird im Dashboard unter **Standorte** eingestellt. Die Anmeldung (Authelia) hat eine eigene Konfiguration in `config/authelia.yml`.
+SMTP für Benachrichtigungen wird im Dashboard unter **Standorte** eingestellt. Ist dort der automatische Versand aktiv, gehen nach jedem Passwortwechsel von RustDesk die neuen Zugangsdaten an die beim Gerät hinterlegte Adresse, sonst an die des Standorts. Ohne Adresse wird nichts verschickt. Die Anmeldung (Authelia) hat eine eigene Konfiguration in `config/authelia.yml`.
 
 Ein Domainwechsel betrifft jeden Agenten, weil die Adresse im Agenten steht. Alte Domain weiterlaufen lassen, bis alle Geräte neu installiert sind.
 
